@@ -1,0 +1,994 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LG R&amp;D CES 2027 Partner Meetings</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a booking ledger. Each day is split into two track columns (SW QA | App Dev); time slots run down. Phone stacks days. */
+:root{
+  color-scheme:light;
+  --ink:#16202e; --muted:#5d6878; --ground:#f3f5f8; --sheet:#ffffff; --rule:#dce1e8; --rule-strong:#b9c2cf;
+  --accent:#2b5fd9; --danger:#c0392b;
+  --qa:#3b4fa8; --dev:#7a3fa0;
+  --open:#1f8a5b; --open-bg:#e5f4ec;
+  --hold:#a96a00; --hold-bg:#fbf0d9;
+  --busy:#8a94a3; --busy-bg:#eceff3;
+  --booked:#4a5463; --booked-bg:#d9dee5;
+  --admin-ground:#fbeee6; --admin-bar:#b4541f; --admin-bar-ink:#ffffff;
+  --f-display:"Schibsted Grotesk", "Segoe UI", system-ui, sans-serif;
+  --f-mono:"IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme:dark;
+    --ink:#e7ebf1; --muted:#9aa5b5; --ground:#10151d; --sheet:#171e28; --rule:#2a3442; --rule-strong:#475366;
+    --accent:#7aa2ff; --danger:#ff8a7a;
+    --qa:#9aabff; --dev:#d29cf2;
+    --open:#5fd39b; --open-bg:#173527;
+    --hold:#f0b54a; --hold-bg:#3a2c10;
+    --busy:#6f7a8a; --busy-bg:#1f2732;
+    --booked:#c3cbd8; --booked-bg:#2c3644;
+    --admin-ground:#24170f; --admin-bar:#e08a4f; --admin-bar-ink:#1a0f08;
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--f-display);font-size:15px;line-height:1.5;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));}
+body.admin{background:var(--admin-ground)}
+.adminbar{display:none;position:sticky;top:0;z-index:5;margin-left:calc(-1 * max(16px, env(safe-area-inset-left, 0px)));margin-right:calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
+  padding:8px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px));background:var(--admin-bar);color:var(--admin-bar-ink);
+  font-size:13px;align-items:center;gap:8px 14px;flex-wrap:wrap}
+body.admin .adminbar{display:flex}
+.ab-label{font-family:var(--f-mono);font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase}
+.ab-msg{flex:1 1 200px;min-width:0;opacity:.95}
+.ab-msg.err{font-weight:700}
+.ab-btns{display:flex;gap:6px;flex-wrap:wrap}
+.abtn{all:unset;cursor:pointer;font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:5px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--admin-bar-ink) 55%,transparent)}
+.abtn.primary{background:var(--admin-bar-ink);color:var(--admin-bar)}
+.abtn[disabled]{opacity:.4;cursor:default}
+.abtn:focus-visible{outline:2px solid var(--admin-bar-ink);outline-offset:2px}
+.admincorner{position:absolute;top:10px;right:0;z-index:6;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.admincorner .adminlink{opacity:.5}
+.popover{width:min(280px, calc(100vw - 32px));background:var(--sheet);border:1px solid var(--rule-strong);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 28px rgba(10,15,25,.18)}
+.popover input{font-family:var(--f-mono);font-size:13px;width:100%}
+.popover .msg{font-size:12px}
+.wrap{position:relative;max-width:1280px;margin:0 auto;padding-block:40px 64px;display:flex;flex-direction:column;gap:28px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:20px}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+h1{font-size:clamp(28px,4.4vw,40px);line-height:1.1;font-weight:700;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.sub{color:var(--muted);margin:10px 0 0;max-width:62ch}
+.totals{display:flex;gap:28px;font-variant-numeric:tabular-nums}
+.total{display:flex;flex-direction:column;gap:2px}
+.total b{font-size:34px;font-weight:700;line-height:1;color:var(--open)}
+.total span{color:var(--muted);font-size:13px}
+.tk{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:500}
+.total .tk.qa,.trackhead .tk.qa{color:var(--qa)}
+.total .tk.dev,.trackhead .tk.dev{color:var(--dev)}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--muted);align-items:center}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.lg-open{background:var(--open-bg);box-shadow:inset 0 0 0 1.5px var(--open)}
+.lg-booked{background:var(--booked-bg);box-shadow:inset 0 0 0 1.5px var(--booked)}
+.lg-hold{background:var(--hold-bg);box-shadow:inset 0 0 0 1.5px var(--hold)}
+.lg-busy{background:var(--busy-bg);box-shadow:inset 0 0 0 1.5px var(--busy)}
+.status{margin-left:auto;font-size:12.5px}
+.status.err{color:var(--danger)}
+
+.board-scroll{overflow-x:auto;border:1px solid var(--rule);border-radius:10px;background:var(--sheet)}
+.board{display:grid;grid-template-columns:56px repeat(16,minmax(0,1fr))}
+.wrap{max-width:1680px}
+.board > div{border-top:1px solid var(--rule)}
+.board > .first{border-left:2px solid var(--rule-strong)}
+.board > .second{border-left:1px dashed var(--rule)}
+.board > .r1{border-top:0}
+.corner{grid-row:span 2}
+.dayhead{grid-column:span 2;padding:14px 12px 10px;display:flex;align-items:baseline;gap:8px}
+.dow{font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.date{font-size:18px;font-weight:600}
+.trackhead{padding:8px 10px;display:flex;flex-direction:column}
+.trackhead .cnt{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tcol{font-family:var(--f-mono);font-size:12.5px;color:var(--muted);padding:12px 8px 0 12px;font-variant-numeric:tabular-nums}
+.cell{padding:3px 5px;display:flex}
+.board > .half{border-top-color:color-mix(in srgb,var(--rule) 45%,transparent)}
+.tcol{padding-top:6px}
+.tcol.half{opacity:.6}
+.board .slot{min-height:0}
+.cards .slot{min-height:34px}
+/* partner view: quiet blocks, just the start time on open slots */
+body:not(.admin) .slot{padding:3px 8px}
+body:not(.admin) .slot.open{flex-direction:row;align-items:center;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--open) 30%,transparent)}
+body:not(.admin) .slot.open .t{font-size:11.5px}
+body:not(.admin) .slot.booked,body:not(.admin) .slot.hold,body:not(.admin) .slot.busy{justify-content:center;align-items:center;text-align:center}
+body:not(.admin) .slot.booked .s::before{content:none}
+body:not(.admin) .slot .s{font-size:11.5px;font-weight:600}
+.slot{user-select:none;-webkit-user-select:none}
+.slot.sel{box-shadow:inset 0 0 0 2.5px var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--sheet));color:var(--accent)}
+.slot.sel.bad{box-shadow:inset 0 0 0 2.5px var(--danger);background:color-mix(in srgb,var(--danger) 12%,var(--sheet));color:var(--danger)}
+body.dragging,body.dragging *{cursor:ns-resize!important}
+
+.slot{all:unset;box-sizing:border-box;width:100%;min-height:40px;border-radius:6px;padding:5px 7px;display:flex;flex-direction:column;justify-content:center;cursor:pointer;font-family:var(--f-display);transition:box-shadow .12s ease;overflow-wrap:anywhere}
+.slot .t{font-family:var(--f-mono);font-size:11.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.slot .s{font-size:12px;font-weight:600;letter-spacing:.02em}
+.slot .co{font-size:12.5px;font-weight:700;color:var(--ink);margin-top:3px;line-height:1.25}
+.slot .pp{font-size:11.5px;color:var(--muted);line-height:1.3}
+.slot.open{background:var(--open-bg);color:var(--open);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--open) 45%,transparent)}
+.slot.booked{background:var(--booked-bg);color:var(--booked);cursor:default}
+.slot.booked .s::before{content:"● ";font-size:9px;vertical-align:1px}
+.slot.hold{background:var(--hold-bg);color:var(--hold);cursor:default;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--hold) 45%,transparent)}
+.slot.busy{background:var(--busy-bg);color:var(--busy);cursor:default}
+.slot.busy .t{text-decoration:line-through}
+.slot.open:hover{box-shadow:inset 0 0 0 2px var(--open)}
+.slot.picked{box-shadow:inset 0 0 0 2.5px var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--sheet));color:var(--accent)}
+.admin .slot{cursor:pointer}
+.admin .slot:hover{box-shadow:inset 0 0 0 2px var(--accent)}
+.slot.changed{box-shadow:inset 0 0 0 2px var(--accent)}
+.slot:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.panel{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:18px 20px}
+.panel p{margin:0;max-width:72ch}
+.panel .pick{font-family:var(--f-mono);font-size:14px;color:var(--accent);font-weight:500}
+.foot{font-size:13px;color:var(--muted);margin:0}
+.footrow{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+.adminlink{all:unset;cursor:pointer;font-size:12px;color:var(--muted);opacity:.55;padding:4px 6px;border-radius:5px}
+.adminlink:hover{opacity:1;text-decoration:underline}
+.adminlink:focus-visible{opacity:1;outline:2px solid var(--accent);outline-offset:2px}
+
+.adminbox{border-color:color-mix(in srgb,var(--accent) 50%,var(--rule));display:flex;flex-direction:column;gap:12px}
+.adminbox h2{font-size:16px;margin:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input,select,textarea{font:inherit;font-size:14px;padding:8px 10px;border-radius:7px;border:1px solid var(--rule-strong);background:var(--ground);color:var(--ink);min-width:0}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.adminbox input{font-family:var(--f-mono);font-size:13px;flex:1 1 220px;max-width:360px}
+.btn{all:unset;cursor:pointer;font-weight:600;font-size:14px;padding:8px 16px;border-radius:7px;background:var(--accent);color:var(--sheet)}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--rule-strong)}
+.btn[disabled]{opacity:.45;cursor:default}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.msg{font-size:13px;color:var(--muted);margin:0}
+.msg.err{color:var(--danger)}
+
+dialog{border:1px solid var(--rule);border-radius:12px;background:var(--sheet);color:var(--ink);padding:0;width:min(460px, calc(100vw - 32px))}
+dialog::backdrop{background:rgba(10,15,25,.45)}
+dialog form{display:flex;flex-direction:column;gap:14px;padding:22px}
+dialog h3{margin:0;font-size:17px}
+dialog .when{font-family:var(--f-mono);font-size:13px;color:var(--muted);margin:-8px 0 0}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.03em}
+.field.missing label{color:var(--danger)}
+.field.missing input{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger);background:color-mix(in srgb,var(--danger) 8%,var(--ground))}
+.dlg-msg{margin:0;font-size:13px;color:var(--danger)}
+.admin .slot.incomplete{box-shadow:inset 0 0 0 2px var(--danger)}
+.slot .miss{font-size:11px;font-weight:600;color:var(--danger);margin-top:2px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+textarea{resize:vertical;min-height:60px}
+.dlg-btns{display:flex;justify-content:flex-end;gap:8px}
+.field .lbl{font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.03em}
+.attlist{display:flex;flex-direction:column;gap:6px}
+.attlist:empty{display:none}
+.attrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:6px;align-items:center}
+.attdel{all:unset;cursor:pointer;width:30px;height:30px;text-align:center;line-height:30px;border-radius:6px;color:var(--muted);font-size:18px}
+.attdel:hover{color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,transparent)}
+.attdel:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.btn.small{font-size:13px;padding:6px 12px;align-self:flex-start;margin-top:2px}
+dialog{max-height:calc(100dvh - 32px)}
+@media (max-width:480px){.grid2{grid-template-columns:1fr}}
+
+.cards{display:none;flex-direction:column;gap:14px}
+.daycard{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+.daycard .dayhead{border-bottom:1px solid var(--rule)}
+.daycard .cols{display:grid;grid-template-columns:1fr 1fr}
+.daycard .col{display:flex;flex-direction:column;gap:6px;padding:8px;min-width:0}
+.daycard .col + .col{border-left:1px dashed var(--rule)}
+.daycard .trackhead{padding:2px 2px 4px}
+@media (max-width:1100px){
+  .board-scroll{display:none}
+  .cards{display:flex}
+}
+@media (prefers-reduced-motion: reduce){.slot{transition:none}}
+</style>
+</head>
+<body>
+<div class="adminbar" role="region" aria-label="Admin controls">
+  <span class="ab-label">Admin mode</span>
+  <span class="ab-msg" id="adminMsg" role="status">Click a block to edit, or drag across slots to set a time range. Apply saves to GitHub.</span>
+  <span class="ab-btns">
+    <button class="abtn" id="discardBtn" type="button" disabled>Discard</button>
+    <button class="abtn primary" id="saveBtn" type="button" disabled>Save</button>
+    <button class="abtn" id="pptBtn" type="button" title="Download the booked schedule and partner contacts as PowerPoint slides">Export PPT</button>
+    <button class="abtn" id="logoutBtn" type="button" title="Exit and forget the token on this browser">Lock</button>
+    <button class="abtn" id="exitBtn" type="button" title="Back to the partner view">Exit</button>
+  </span>
+</div>
+<div class="wrap">
+  <div class="admincorner">
+    <button class="adminlink" id="adminToggle" type="button" aria-expanded="false" aria-controls="adminBox">Admin</button>
+    <div class="popover" id="adminBox" hidden>
+      <input id="tokenInput" type="password" autocomplete="off" placeholder="GitHub token" aria-label="GitHub token">
+      <input id="passInput" type="password" autocomplete="off" placeholder="Admin passphrase" aria-label="Admin passphrase">
+      <button class="btn" id="loginBtn" type="button">Unlock</button>
+      <p class="msg" id="loginMsg"></p>
+    </div>
+  </div>
+  <header>
+    <div>
+      <p class="eyebrow">Sat Jan 2 – Sat Jan 9, 2027 · Las Vegas · <span id="tz">PST (UTC−8)</span></p>
+      <h1>LG R&amp;D CES 2027 Partner Meetings</h1>
+    </div>
+    <div class="totals" id="totals"></div>
+  </header>
+
+  <div class="legend">
+    <span><i class="lg-open"></i>Open</span>
+    <span><i class="lg-booked"></i>Booked</span>
+    <span><i class="lg-hold"></i>Tentatively held</span>
+    <span><i class="lg-busy"></i>Unavailable</span>
+    <span class="status" id="loadStatus">Loading latest bookings…</span>
+  </div>
+  <div class="board-scroll"><div class="board" id="board"></div></div>
+  <div class="cards" id="cards"></div>
+  <div class="panel"><p id="pickText">No slot selected yet. Pick an open block above.</p></div>
+  <p class="foot" id="updated"></p>
+</div>
+
+<dialog id="dlg">
+  <form id="dlgForm" method="dialog">
+    <h3 id="dlgTitle">Edit slot</h3>
+    <p class="when" id="dlgWhen"></p>
+    <div class="field">
+      <label for="fStatus">Status</label>
+      <select id="fStatus">
+        <option value="open">Open</option>
+        <option value="booked">Booked</option>
+        <option value="hold">Tentatively held</option>
+        <option value="busy">Unavailable</option>
+      </select>
+    </div>
+    <div class="grid2">
+      <div class="field"><label for="fStart">Starts</label><select id="fStart"></select></div>
+      <div class="field"><label for="fEnd">Ends</label><select id="fEnd"></select></div>
+    </div>
+    <div class="field"><label for="fCo">Company</label><input id="fCo" type="text" autocomplete="off" list="coList" placeholder="Type or pick a saved partner"><datalist id="coList"></datalist></div>
+    <div class="field"><label for="fName">Point of contact</label><input id="fName" type="text" autocomplete="off"></div>
+    <div class="grid2">
+      <div class="field"><label for="fEmail">Email</label><input id="fEmail" type="email" autocomplete="off"></div>
+      <div class="field"><label for="fPhone">Phone</label><input id="fPhone" type="tel" autocomplete="off"></div>
+    </div>
+    <div class="field" role="group" aria-labelledby="attLbl">
+      <span class="lbl" id="attLbl">Additional attendees</span>
+      <div class="attlist" id="attList"></div>
+      <button class="btn ghost small" type="button" id="attAdd">+ Add attendee</button>
+    </div>
+    <div class="field"><label for="fAddr">Location / address</label><input id="fAddr" type="text" autocomplete="off" placeholder="Street, city, or meeting room / video link"></div>
+    <div class="field"><label for="fNote">Note</label><textarea id="fNote"></textarea></div>
+    <p class="dlg-msg" id="dlgMsg" hidden></p>
+    <div class="dlg-btns">
+      <button class="btn ghost" type="button" id="dlgCancel">Cancel</button>
+      <button class="btn" type="submit" id="dlgApply">Apply</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="pptDlg">
+  <form id="pptForm" method="dialog">
+    <h3>Export PowerPoint</h3>
+    <p class="when">Meal rows are printed the same on every day. Leave a row empty to keep it blank.</p>
+    <div class="field"><label for="mBreakfast">조식</label><input id="mBreakfast" type="text" autocomplete="off" placeholder="06:30 ~ 07:30 @호텔 조식"></div>
+    <div class="field"><label for="mLunch">중식</label><input id="mLunch" type="text" autocomplete="off" placeholder="12:00 ~ 13:00 중식"></div>
+    <div class="field"><label for="mDinner">석식</label><input id="mDinner" type="text" autocomplete="off" placeholder="18:00 ~ 19:30 석식"></div>
+    <div class="dlg-btns">
+      <button class="btn ghost" type="button" id="pptCancel">Cancel</button>
+      <button class="btn" type="submit">Download .pptx</button>
+    </div>
+  </form>
+</dialog>
+
+<!--
+  Layout config. Bookings live in slots.json (edited from the #admin view).
+  slots.json: "slots" maps "<track>|YYYY-MM-DDTHH:MM" (one key per "step"-minute slot) to "booked" | "hold" | "busy" (open slots are absent).
+  "details" holds partner company/contact info, AES-GCM encrypted with the admin passphrase.
+-->
+<script id="config" type="application/json">
+{
+  "repo": "chococula/CES2027TimeTable",
+  "branch": "main",
+  "file": "slots.json",
+  "tz": "PST (UTC−8)",
+  "tracks": [
+    {"id": "qa", "name": "SW QA"},
+    {"id": "dev", "name": "App Dev"}
+  ],
+  "days": ["2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08", "2027-01-09"],
+  "startHour": 9,
+  "endHour": 17,
+  "step": 30
+}
+</script>
+<script>
+(function(){
+  var C = JSON.parse(document.getElementById('config').textContent);
+  var slots = {}, details = {}, remote = null, sha = null, savedSnap = '';
+  var picked = null, admin = false, token = null, pass = null, saving = false, editing = null;
+  var API = 'https://api.github.com/repos/'+C.repo+'/contents/'+C.file;
+  var DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var LABEL = {open:'Open', booked:'Booked', hold:'Held', busy:'Unavailable'};
+  var TRACK = {}; C.tracks.forEach(function(t){TRACK[t.id]=t.name});
+  var $ = function(id){return document.getElementById(id)};
+  function pad(n){return (n<10?'0':'')+n}
+  function parts(iso){var p=iso.split('-').map(Number);var d=new Date(Date.UTC(p[0],p[1]-1,p[2]));return {dow:DOW[d.getUTCDay()],mon:MON[p[1]-1],day:p[2]}}
+  // Slots are STEP minutes long. A time is minutes since midnight (540 = 09:00); keys look like "qa|2026-12-01T09:30".
+  var STEP=C.step||60;
+  function fmt(m){return pad(Math.floor(m/60))+':'+pad(m%60)}
+  function key(t,d,m){return t+'|'+d+'T'+fmt(m)}
+  function keyMin(k){var r=k.split('T').pop().split(':');return Number(r[0])*60+Number(r[1]||0)}
+  // Older saves used one key per hour ("…T09"); split each into the STEP-minute slots it covers.
+  function migrate(o){
+    if(!o) return o; var r={};
+    Object.keys(o).forEach(function(k){
+      var mm=k.match(/^(.*T)(\d\d)$/);
+      if(!mm){ r[k]=o[k]; return; }
+      for(var m=Number(mm[2])*60;m<Number(mm[2])*60+60;m+=STEP){ var nk=mm[1]+fmt(m); if(!(nk in o)) r[nk]=o[k]; }
+    });
+    return r;
+  }
+  function state(k){return slots[k]||'open'}
+  var hours=[];for(var h=C.startHour*60;h<C.endHour*60;h+=STEP)hours.push(h);  // slot start times in minutes
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+  function openCount(t,d){return hours.filter(function(h){return state(key(t,d,h))==='open'}).length}
+  // Fields a Booked slot should have; empty ones are flagged red in the editor and the table.
+  var REQ = ['company','name','email','phone','address'];
+  var REQ_LABEL = {company:'Company', name:'Contact', email:'Email', phone:'Phone', address:'Location'};
+  var REQ_INPUT = {company:'fCo', name:'fName', email:'fEmail', phone:'fPhone', address:'fAddr'};
+  function missingOf(info){ return REQ.filter(function(f){ return !(info[f]||'').trim(); }); }
+  function sorted(o){var r={};Object.keys(o).sort().forEach(function(k){r[k]=o[k]});return r}
+  function snap(){return JSON.stringify({s:sorted(slots),d:sorted(details)})}
+  function savedOf(k){try{var o=JSON.parse(savedSnap);return JSON.stringify([o.s[k]||'open',o.d[k]||null])}catch(e){return ''}}
+  function store(k,v){try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v);}catch(e){return null}}
+  function whenText(k){var t=k.split('|')[0], r=k.split('|')[1], d=r.slice(0,10), m=keyMin(k), p=parts(d);
+    return {track:TRACK[t], day:p.dow+' '+p.mon+' '+p.day, text:p.dow+' '+p.mon+' '+p.day+', '+fmt(m)+'–'+fmt(m+STEP)+' '+C.tz};}
+
+  // ---- crypto (AES-GCM, key from passphrase via PBKDF2) ----
+  function toB64(u8){var s='';for(var i=0;i<u8.length;i++)s+=String.fromCharCode(u8[i]);return btoa(s)}
+  function fromB64(b){var s=atob(b),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
+  async function deriveKey(passphrase,salt){
+    var base=await crypto.subtle.importKey('raw',new TextEncoder().encode(passphrase),'PBKDF2',false,['deriveKey']);
+    return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:200000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  }
+  async function decryptDetails(blob,passphrase){
+    if(!blob) return {};
+    var k=await deriveKey(passphrase,fromB64(blob.salt));
+    var pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:fromB64(blob.iv)},k,fromB64(blob.ct));
+    return JSON.parse(new TextDecoder().decode(pt));
+  }
+  async function encryptDetails(obj,passphrase,prevBlob){
+    var salt=prevBlob?fromB64(prevBlob.salt):crypto.getRandomValues(new Uint8Array(16));
+    var iv=crypto.getRandomValues(new Uint8Array(12));
+    var k=await deriveKey(passphrase,salt);
+    var ct=await crypto.subtle.encrypt({name:'AES-GCM',iv:iv},k,new TextEncoder().encode(JSON.stringify(obj)));
+    return {v:1,salt:toB64(salt),iv:toB64(iv),ct:toB64(new Uint8Array(ct))};
+  }
+
+  // ---- render ----
+  // One column (track + day) as blocks: every open slot is its own block; neighbouring non-open slots
+  // merge into one block (partners: same status; admin: same status and same details, i.e. one meeting).
+  function segments(t,d){
+    var out=[], cur=null;
+    hours.forEach(function(m){
+      var k=key(t,d,m), st=state(k), sig=st==='open'?null:(admin?st+'|'+JSON.stringify(details[k]||null):st);
+      if(cur && sig && cur.sig===sig){ cur.e=m+STEP; cur.keys.push(k); return; }
+      cur={sig:sig,s:m,e:m+STEP,st:st,keys:[k]}; out.push(cur);
+    });
+    return out;
+  }
+  function inPick(t,d,m){ return !!picked && picked.t===t && picked.d===d && m>=picked.s && m<picked.e; }
+  function hrs(min){ var h=min/60; return (h%1?h.toFixed(1):String(h))+'h'; }
+  function slotBtn(t,d,g,suffix){
+    var k=g.keys[0], st=g.st, info=admin?details[k]:null, sel=inPick(t,d,g.s);
+    var changed=admin && g.keys.some(function(x){ return savedOf(x)!==JSON.stringify([state(x),details[x]||null]); });
+    var miss=(admin && st==='booked')? missingOf(info||{}) : [];
+    var b=el('button','slot '+st+(sel?' picked':'')+(changed?' changed':'')+(miss.length&&!changed?' incomplete':''));
+    b.type='button'; b.id='slot-'+k.replace('|','-')+suffix;
+    b.dataset.t=t; b.dataset.d=d; b.dataset.s=g.s; b.dataset.e=g.e;
+    var range=fmt(g.s)+'–'+fmt(g.e);
+    if(!admin){
+      // partner view: open slots show just their start time; taken time is one quiet block
+      if(st==='open') b.appendChild(el('span','t',(sel?'✓ ':'')+fmt(g.s)));
+      else { b.appendChild(el('span','s',LABEL[st])); if(g.e-g.s>STEP) b.appendChild(el('span','t',range)); }
+    } else {
+      b.appendChild(el('span','t',range));
+      b.appendChild(el('span','s',LABEL[st]));
+      if(info){
+        if(info.company) b.appendChild(el('span','co',info.company));
+        var who=[info.name,info.email,info.phone,info.address?'📍 '+info.address:''].filter(Boolean);
+        who.forEach(function(x){b.appendChild(el('span','pp',x))});
+        if(info.attendees&&info.attendees.length) b.appendChild(el('span','pp','+ '+info.attendees.map(function(a){return a.name||a.email}).join(', ')));
+        if(info.note) b.appendChild(el('span','pp',info.note));
+      }
+      if(miss.length) b.appendChild(el('span','miss','Missing: '+miss.map(function(f){return REQ_LABEL[f]}).join(', ')));
+    }
+    var p=parts(d);
+    b.setAttribute('aria-label',TRACK[t]+', '+p.dow+' '+p.mon+' '+p.day+', '+fmt(g.s)+' to '+fmt(g.e)+', '+(sel?'selected':LABEL[st])+(info&&info.company?', '+info.company:''));
+    if(!admin && st!=='open'){b.disabled=true;return b;}
+    b.addEventListener('pointerdown',startDrag);
+    b.addEventListener('click',function(){ if(Date.now()-lastPointer<400) return; activate(t,d,g.s,g.e); });
+    return b;
+  }
+
+  // ---- click / drag to choose a time range ----
+  // Press on a slot and drag up or down the same column; releasing opens the editor (admin) or picks the window (partners).
+  var drag=null, lastPointer=0;
+  function rangeOk(t,d,s,e){ if(admin) return true; for(var m=s;m<e;m+=STEP){ if(state(key(t,d,m))!=='open') return false; } return true; }
+  function startDrag(ev){
+    if(ev.button!==0 || ev.pointerType==='touch') return;   // touch keeps normal scrolling; a tap is a click
+    var b=ev.currentTarget;
+    drag={t:b.dataset.t,d:b.dataset.d,s0:+b.dataset.s,e0:+b.dataset.e,s:+b.dataset.s,e:+b.dataset.e,moved:false};
+    document.body.classList.add('dragging');
+  }
+  function paintSel(){
+    document.querySelectorAll('.slot.sel').forEach(function(b){ b.classList.remove('sel','bad'); });
+    if(!drag || !drag.moved) return;
+    var ok=rangeOk(drag.t,drag.d,drag.s,drag.e);
+    document.querySelectorAll('.slot').forEach(function(b){
+      if(b.dataset.t===drag.t && b.dataset.d===drag.d && +b.dataset.s<drag.e && +b.dataset.e>drag.s){ b.classList.add('sel'); if(!ok) b.classList.add('bad'); }
+    });
+  }
+  document.addEventListener('pointermove',function(ev){
+    if(!drag) return;
+    var x=document.elementFromPoint(ev.clientX,ev.clientY), b=x&&x.closest&&x.closest('.slot');
+    if(!b || b.dataset.t!==drag.t || b.dataset.d!==drag.d) return;
+    var s=Math.min(drag.s0,+b.dataset.s), e=Math.max(drag.e0,+b.dataset.e);
+    if(s===drag.s && e===drag.e) return;
+    drag.s=s; drag.e=e; drag.moved=true; paintSel();
+  });
+  document.addEventListener('pointerup',function(){
+    if(!drag) return;
+    var r=drag; drag=null; lastPointer=Date.now(); paintSel(); document.body.classList.remove('dragging');
+    activate(r.t,r.d,r.s,r.e);
+  });
+  document.addEventListener('pointercancel',function(){ drag=null; paintSel(); document.body.classList.remove('dragging'); });
+  function activate(t,d,s,e){
+    if(admin){ openEditor(t,d,s,e); return; }
+    if(!rangeOk(t,d,s,e)){ $('pickText').textContent='That range includes time that is already taken. Pick only open slots.'; return; }
+    var same=picked && picked.t===t && picked.d===d && picked.s===s && picked.e===e;
+    picked=same?null:{t:t,d:d,s:s,e:e};
+    render();
+    var id='slot-'+key(t,d,s).replace('|','-'), again=window.matchMedia('(max-width:1100px)').matches?$(id+'-m'):$(id);
+    if(again) again.focus();
+  }
+  function dayHead(d,extra){
+    var p=parts(d), e=el('div','dayhead'+(extra||''));
+    e.appendChild(el('span','dow',p.dow)); e.appendChild(el('span','date',p.mon+' '+p.day));
+    return e;
+  }
+  function trackHead(t,d,extra){
+    var e=el('div','trackhead'+(extra||''));
+    e.appendChild(el('span','tk '+t,TRACK[t]));
+    e.appendChild(el('span','cnt',hrs(openCount(t,d)*STEP)+' open'));
+    return e;
+  }
+  function place(e,row,col){ e.style.gridRow=row; e.style.gridColumn=col; return e; }
+  function render(){
+    document.body.classList.toggle('admin',admin);
+    var board=$('board'); board.textContent='';
+    board.style.gridTemplateColumns='56px repeat('+(C.days.length*C.tracks.length)+',minmax('+(admin?110:72)+'px,1fr))';
+    board.style.gridTemplateRows='auto auto repeat('+hours.length+', minmax('+(admin?34:28)+'px, auto))';
+    board.appendChild(place(el('div','corner r1'),'1 / span 2','1'));
+    C.days.forEach(function(d,di){ board.appendChild(place(dayHead(d,' r1 first'),'1',(2+di*2)+' / span 2')); });
+    C.days.forEach(function(d,di){ C.tracks.forEach(function(t,i){ board.appendChild(place(trackHead(t.id,d,i===0?' first':' second'),'2',String(2+di*2+i))); }); });
+    hours.forEach(function(h,hi){
+      var half=h%60?' half':'';
+      board.appendChild(place(el('div','tcol'+half,(half&&!admin)?'':fmt(h)),String(3+hi),'1'));
+    });
+    C.days.forEach(function(d,di){
+      C.tracks.forEach(function(t,i){
+        segments(t.id,d).forEach(function(g){
+          var row=3+(g.s-hours[0])/STEP, span=(g.e-g.s)/STEP;
+          var c=el('div','cell'+(g.s%60?' half':'')+(i===0?' first':' second'));
+          c.appendChild(slotBtn(t.id,d,g,''));
+          board.appendChild(place(c,row+(span>1?' / span '+span:''),String(2+di*2+i)));
+        });
+      });
+    });
+    var cards=$('cards'); cards.textContent='';
+    C.days.forEach(function(d){
+      var card=el('div','daycard'); card.appendChild(dayHead(d));
+      var cols=el('div','cols');
+      C.tracks.forEach(function(t){
+        var col=el('div','col'); col.appendChild(trackHead(t.id,d));
+        segments(t.id,d).forEach(function(g){
+          var b=slotBtn(t.id,d,g,'-m'), n=(g.e-g.s)/STEP;
+          if(n>1) b.style.minHeight=(n*34+(n-1)*6)+'px';
+          col.appendChild(b);
+        });
+        cols.appendChild(col);
+      });
+      card.appendChild(cols); cards.appendChild(card);
+    });
+    var totals=$('totals'); totals.textContent='';
+    C.tracks.forEach(function(t){
+      var n=0; C.days.forEach(function(d){n+=openCount(t.id,d)});
+      var box=el('div','total');
+      box.appendChild(el('span','tk '+t.id,t.name));
+      box.appendChild(el('b',null,hrs(n*STEP)));
+      box.appendChild(el('span',null,'open of '+hrs(C.days.length*hours.length*STEP)));
+      totals.appendChild(box);
+    });
+    $('tz').textContent=C.tz;
+    if(picked && !rangeOk(picked.t,picked.d,picked.s,picked.e)) picked=null;
+    var pt=$('pickText');
+    if(picked){
+      var pp=parts(picked.d); pt.textContent='Your pick: ';
+      pt.appendChild(el('span','pick',TRACK[picked.t]+' · '+pp.dow+' '+pp.mon+' '+pp.day+', '+fmt(picked.s)+'–'+fmt(picked.e)+' '+C.tz));
+    }
+    else pt.textContent=admin?'Admin view. Click a block to edit it, or drag across slots to book a time range. Partners see Booked slots without any company or contact details.'
+                             :'No time selected yet. Click an open slot, or drag down a column to choose a longer window.';
+    var u=remote&&remote.updated;
+    $('updated').textContent=(u?'Last updated '+new Date(u).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'})+' PT. ':'')+'Times shown in '+C.tz+'.';
+    var dirty=snap()!==savedSnap;
+    $('saveBtn').disabled=!dirty||saving; $('discardBtn').disabled=!dirty||saving;
+    if(savedSnap) backupDraft();
+  }
+
+  // ---- load ----
+  function b64text(s){return decodeURIComponent(escape(atob(s.replace(/\n/g,''))))}
+  function textb64(s){return btoa(unescape(encodeURIComponent(s)))}
+  function headers(){var h={'Accept':'application/vnd.github+json'}; if(token) h.Authorization='Bearer '+token; return h}
+  async function fetchRemote(){
+    try{
+      var r=await fetch(API+'?ref='+C.branch+'&t='+Date.now(),{headers:headers(),cache:'no-store'});
+      if(r.status===404){ sha=null; return {slots:{},details:null,updated:null}; }
+      if(!r.ok) throw new Error('api '+r.status);
+      var j=await r.json(); sha=j.sha; return JSON.parse(b64text(j.content));
+    }catch(e){
+      var r2=await fetch(C.file+'?t='+Date.now(),{cache:'no-store'});
+      if(!r2.ok) throw new Error('pages '+r2.status);
+      return r2.json();
+    }
+  }
+  async function load(){
+    var status=$('loadStatus');
+    try{
+      remote=await fetchRemote();
+      slots=migrate(remote.slots||{});
+      details=(admin&&pass)? migrate(await decryptDetails(remote.details,pass)) : {};
+      savedSnap=snap();
+      if(admin && restoreDraft()) msg('Restored edits from this browser that were not saved yet. Press Save bookings to store them.',true);
+      status.textContent=''; status.className='status';
+    }catch(e){
+      status.textContent='Could not load the latest bookings. Refresh the page to try again.'; status.className='status err';
+    }
+    render();
+  }
+
+  // ---- admin ----
+  function msg(t,err){
+    var m=$(admin?'adminMsg':'loginMsg');
+    m.textContent=t||(admin?'Click a block to edit, or drag across slots to set a time range. Apply saves to GitHub.':'');
+    m.className=(admin?'ab-msg':'msg')+(err?' err':'');
+  }
+  async function unlock(t,p){
+    msg('Checking…');
+    try{
+      var r=await fetch('https://api.github.com/repos/'+C.repo,{headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+t}});
+      if(!r.ok) throw new Error('token');
+      var j=await r.json();
+      if(!(j.permissions&&j.permissions.push)) throw new Error('nopush');
+      token=t;
+      var data=await fetchRemote();
+      try{ await decryptDetails(data.details,p); }catch(e){ throw new Error('pass'); }
+      pass=p; admin=true; picked=null;
+      store('ces27-admin-token',t); store('ces27-admin-pass',p);
+      closePopover(); $('adminToggle').hidden=true;
+      msg(data.details?'Click a block to edit, or drag across slots to set a time range. Apply saves to GitHub.':'Unlocked. This passphrase will encrypt partner details from now on. Keep it safe: without it the details cannot be recovered.');
+      await load();
+    }catch(e){
+      token=null; store('ces27-admin-token',null); store('ces27-admin-pass',null);
+      var m={token:'That GitHub token was not accepted. Check it and try again.',
+             nopush:'This token can read the repository but cannot write to it. Give it Contents: Read and write.',
+             pass:'The passphrase does not match the one used for the saved details.'}[e.message]||'Unlock failed. Check your connection and try again.';
+      msg(m,true);
+      $('adminBox').hidden=false; $('adminToggle').setAttribute('aria-expanded','true');
+    }
+  }
+  $('loginBtn').addEventListener('click',function(){
+    var t=$('tokenInput').value.trim(), p=$('passInput').value;
+    if(!t||!p){ msg('Enter both the GitHub token and the admin passphrase.',true); return; }
+    unlock(t,p);
+  });
+  ['tokenInput','passInput'].forEach(function(id){ $(id).addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); $('loginBtn').click(); } }); });
+  $('logoutBtn').addEventListener('click',function(){
+    token=null; pass=null; admin=false; details={};
+    store('ces27-admin-token',null); store('ces27-admin-pass',null); store('ces27-draft',null);
+    $('tokenInput').value=''; $('passInput').value='';
+    $('adminToggle').hidden=false; msg('');
+    load();
+  });
+  $('discardBtn').addEventListener('click',function(){ var o=JSON.parse(savedSnap); slots=o.s; details=o.d; render(); msg('Changes discarded.'); });
+
+  function fillTimes(sel,list,val){
+    sel.textContent='';
+    list.forEach(function(m){ var o=document.createElement('option'); o.value=m; o.textContent=fmt(m); sel.appendChild(o); });
+    sel.value=val;
+  }
+  // Edits the range [s,e) of one column: a clicked block (a whole meeting) or a dragged selection.
+  // The form is pre-filled from the first booked/held/unavailable slot inside the range, if there is one.
+  function openEditor(t,d,s,e){
+    var k=key(t,d,s);
+    for(var m=s;m<e;m+=STEP){ if(state(key(t,d,m))!=='open'){ k=key(t,d,m); break; } }
+    editing={t:t,d:d,s:s,e:e}; clashWarned=false;
+    var w=whenText(k), info=details[k]||{};
+    $('dlgTitle').textContent=w.track; $('dlgWhen').textContent=w.day+' · '+C.tz;
+    fillTimes($('fStart'),hours,s);
+    fillTimes($('fEnd'),hours.map(function(m){return m+STEP}),e);
+    $('fStatus').value=state(k)==='open'?'booked':state(k);
+    $('fCo').value=info.company||''; $('fName').value=info.name||'';
+    $('fEmail').value=info.email||''; $('fPhone').value=info.phone||''; $('fAddr').value=info.address||''; $('fNote').value=info.note||'';
+    setAtts(info.attendees);
+    applyWarned=false; markMissing(false);
+    var list=$('coList'); list.textContent='';
+    Object.keys(partners()).sort(function(a,b){return a.localeCompare(b)}).forEach(function(c){ var o=document.createElement('option'); o.value=c; list.appendChild(o); });
+    $('dlg').showModal(); $('fCo').focus();
+  }
+  // Known partners, built from every saved slot's details (last entry per company wins).
+  function partners(){
+    var m={};
+    Object.keys(details).sort().forEach(function(k){ var d=details[k]; if(d&&d.company) m[d.company]=d; });
+    return m;
+  }
+  $('fCo').addEventListener('input',function(){
+    var p=partners()[$('fCo').value.trim()];
+    if(!p) return;
+    $('fName').value=p.name||''; $('fEmail').value=p.email||''; $('fPhone').value=p.phone||''; $('fAddr').value=p.address||'';
+    setAtts(p.attendees);
+  });
+  // Additional attendees: any number of name + email rows under the point of contact.
+  function addAttRow(a){
+    var r=el('div','attrow');
+    var n=el('input','att-name'); n.type='text'; n.autocomplete='off'; n.placeholder='Name'; n.setAttribute('aria-label','Attendee name'); n.value=(a&&a.name)||'';
+    var m=el('input','att-email'); m.type='email'; m.autocomplete='off'; m.placeholder='Email'; m.setAttribute('aria-label','Attendee email'); m.value=(a&&a.email)||'';
+    var x=el('button','attdel','×'); x.type='button'; x.setAttribute('aria-label','Remove attendee');
+    x.addEventListener('click',function(){ r.remove(); $('attAdd').focus(); });
+    r.appendChild(n); r.appendChild(m); r.appendChild(x); $('attList').appendChild(r);
+    return n;
+  }
+  function setAtts(list){ $('attList').textContent=''; (list||[]).forEach(addAttRow); }
+  function readAtts(){
+    return [].map.call($('attList').querySelectorAll('.attrow'),function(r){
+      var o={}, n=r.querySelector('.att-name').value.trim(), m=r.querySelector('.att-email').value.trim();
+      if(n) o.name=n; if(m) o.email=m; return o;
+    }).filter(function(o){ return o.name||o.email; });
+  }
+  $('attAdd').addEventListener('click',function(){ addAttRow().focus(); });
+  var applyWarned=false;
+  function formInfo(){
+    return {company:$('fCo').value.trim(),name:$('fName').value.trim(),email:$('fEmail').value.trim(),phone:$('fPhone').value.trim(),address:$('fAddr').value.trim(),attendees:readAtts(),note:$('fNote').value.trim()};
+  }
+  // show = true: paint every empty required field red (only for Booked). Returns the missing list.
+  function markMissing(show){
+    var miss = ($('fStatus').value==='booked') ? missingOf(formInfo()) : [];
+    REQ.forEach(function(f){ $(REQ_INPUT[f]).closest('.field').classList.toggle('missing', show && miss.indexOf(f)>=0); });
+    var m=$('dlgMsg');
+    if(show && miss.length){ m.hidden=false; m.textContent='Missing: '+miss.map(function(f){return REQ_LABEL[f]}).join(', ')+'. Fill them in, or press Apply again to save without them.'; }
+    else { m.hidden=true; m.textContent=''; }
+    return miss;
+  }
+  ['fCo','fName','fEmail','fPhone','fAddr','fStatus'].forEach(function(id){
+    $(id).addEventListener(id==='fStatus'?'change':'input',function(){ if(applyWarned) markMissing(true); });
+  });
+  $('dlgCancel').addEventListener('click',function(){ $('dlg').close(); });
+  var clashWarned=false;
+  ['fStart','fEnd'].forEach(function(id){ $(id).addEventListener('change',function(){ clashWarned=false; }); });
+  function dlgError(t){ var m=$('dlgMsg'); m.hidden=false; m.textContent=t; }
+  $('dlgForm').addEventListener('submit',function(e){
+    e.preventDefault();
+    var E=editing, ns=Number($('fStart').value), ne=Number($('fEnd').value), st=$('fStatus').value, m;
+    if(ne<=ns){ dlgError('The end time must be after the start time.'); $('fEnd').focus(); return; }
+    // Warn once before the new time range overwrites a different booking on this track.
+    var clash=[];
+    for(m=ns;m<ne;m+=STEP){ if((m<E.s||m>=E.e) && state(key(E.t,E.d,m))!=='open') clash.push(fmt(m)); }
+    if(clash.length && !clashWarned){ clashWarned=true; dlgError('This range overlaps another entry at '+clash.join(', ')+'. Press Apply again to replace it.'); return; }
+    var miss=markMissing(true);
+    if(miss.length && !applyWarned){ applyWarned=true; $(REQ_INPUT[miss[0]]).focus(); return; }
+    var info=formInfo();
+    Object.keys(info).forEach(function(x){ if(!info[x] || (Array.isArray(info[x]) && !info[x].length)) delete info[x]; });
+    // Slots of the original meeting that fall outside the new range are freed.
+    for(m=E.s;m<E.e;m+=STEP){ if(m<ns||m>=ne){ var ok=key(E.t,E.d,m); delete slots[ok]; delete details[ok]; } }
+    for(m=ns;m<ne;m+=STEP){
+      var k=key(E.t,E.d,m);
+      if(st==='open'){ delete slots[k]; delete details[k]; }
+      else { slots[k]=st; if(Object.keys(info).length) details[k]=JSON.parse(JSON.stringify(info)); else delete details[k]; }
+    }
+    $('dlg').close(); render();
+    var b=$('slot-'+key(E.t,E.d,ns).replace('|','-')); if(b) b.focus();
+    save();  // every Apply is written to GitHub straight away
+  });
+
+  // Local changes = slots whose status or details differ from the last saved copy.
+  function localChanges(){
+    var o=JSON.parse(savedSnap), ch={};
+    var keys={}; [slots,details,o.s,o.d].forEach(function(m){ Object.keys(m).forEach(function(k){ keys[k]=1; }); });
+    Object.keys(keys).forEach(function(k){
+      if(JSON.stringify([slots[k]||null,details[k]||null])!==JSON.stringify([o.s[k]||null,o.d[k]||null])) ch[k]={s:slots[k]||null,d:details[k]||null};
+    });
+    return ch;
+  }
+  function applyChanges(ch){
+    Object.keys(ch).forEach(function(k){
+      if(ch[k].s) slots[k]=ch[k].s; else delete slots[k];
+      if(ch[k].d) details[k]=ch[k].d; else delete details[k];
+    });
+  }
+  // Unsaved edits are mirrored to this browser so a failed save or a reload never loses them.
+  function backupDraft(){
+    if(!admin) return;
+    var ch=localChanges();
+    store('ces27-draft', Object.keys(ch).length ? JSON.stringify(ch) : null);
+  }
+  function restoreDraft(){
+    var raw=store('ces27-draft'); if(!raw) return false;
+    try{ var ch=migrate(JSON.parse(raw)); if(!Object.keys(ch).length) return false; applyChanges(ch); return true; }catch(e){ return false; }
+  }
+
+  var saveAgain=false;
+  async function save(retried){
+    if(saving){ saveAgain=true; return; }
+    if(snap()===savedSnap) return;
+    saving=true; render(); msg('Saving…');
+    try{
+      var clean={}; Object.keys(details).forEach(function(k){ if(slots[k]) clean[k]=details[k]; }); details=clean;
+      var blob=Object.keys(details).length? await encryptDetails(sorted(details),pass,remote&&remote.details) : null;
+      var body={slots:sorted(slots),details:blob,updated:new Date().toISOString()};
+      var payload={message:'Update bookings',content:textb64(JSON.stringify(body,null,2)+'\n'),branch:C.branch};
+      if(sha) payload.sha=sha;
+      var r=await fetch(API,{method:'PUT',headers:Object.assign(headers(),{'Content-Type':'application/json'}),body:JSON.stringify(payload)});
+      var j=await r.json().catch(function(){return {}});
+      saving=false;
+      if(r.ok){
+        sha=j.content.sha; remote=body; savedSnap=snap(); store('ces27-draft',null); render();
+        msg('Saved to GitHub. Partners see Booked when they open or refresh the page; the details stay encrypted.');
+      } else if((r.status===409||r.status===422) && !retried){
+        // someone saved in between: load theirs, re-apply only my edits on top, save once more
+        var ch=localChanges(); await load(); applyChanges(ch); render(); saving=false; await save(true); return;
+      } else { render(); msg('Save failed (GitHub error '+r.status+'). Your changes are kept in this browser; press Save bookings to retry.',true); }
+    }catch(e){ saving=false; render(); msg('Save failed: no connection to GitHub. Your changes are kept in this browser; press Save bookings to retry.',true); }
+    if(saveAgain){ saveAgain=false; save(); }
+  }
+  $('saveBtn').addEventListener('click',function(){ save(); });
+
+  // ---- PowerPoint export (admin only). Library is loaded on first click, so partners never download it. ----
+  var PPT_LIB='https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js';
+  function loadPptLib(){
+    if(window.PptxGenJS) return Promise.resolve();
+    return new Promise(function(res,rej){ var s=document.createElement('script'); s.src=PPT_LIB; s.onload=res; s.onerror=rej; document.head.appendChild(s); });
+  }
+  // Consecutive slots with the same status and company become one block, e.g. 13:00 ~ 14:30.
+  function meetingBlocks(t,d){
+    var out=[], cur=null;
+    hours.forEach(function(h){
+      var k=key(t,d,h), st=state(k);
+      if(st!=='booked' && st!=='hold'){ cur=null; return; }
+      var info=details[k]||{}, id=st+'|'+(info.company||'');
+      if(cur && cur.id===id && cur.e===h){ cur.e=h+STEP; return; }
+      cur={id:id,s:h,e:h+STEP,state:st,info:info}; out.push(cur);
+    });
+    return out;
+  }
+  // Every meeting block on one day, both tracks, sorted by start time; each tagged with its track.
+  function dayMeetings(d){
+    var all=[];
+    C.tracks.forEach(function(t){ meetingBlocks(t.id,d).forEach(function(b){ b.track=t.name; all.push(b); }); });
+    return all.sort(function(a,b){ return a.s-b.s || a.track.localeCompare(b.track); });
+  }
+  // Slide layout mirrors the team's itinerary template: 조식 / 오전 / 중식 / 오후 / 석식 rows, one column per day.
+  function buildSlide(pptx, meals, now){
+    var KDOW=['일','월','화','수','목','금','토'];
+    var FONT='Malgun Gothic', INK='111111', LINE='8C8C8C', HEAD='E9E9E9';
+    var s=pptx.addSlide();
+    s.addText('LG R&D CES 2027 Partner Meetings',{x:0.45,y:0.22,w:7.4,h:0.55,fontFace:FONT,fontSize:22,bold:true,color:INK,margin:0,valign:'middle'});
+    s.addText((now.getMonth()+1)+'/'+now.getDate()+'/'+String(now.getFullYear()).slice(2)+' 업데이트 기준',{x:7.9,y:0.3,w:3,h:0.4,fontFace:FONT,fontSize:10,bold:true,color:INK,margin:0,valign:'middle'});
+    s.addShape(pptx.ShapeType.line,{x:0,y:0.88,w:13.33,h:0,line:{color:INK,width:0.75}});
+
+    var thick={type:'solid',pt:1.5,color:LINE}, thin={type:'solid',pt:0.75,color:LINE}, none={type:'none'};
+    function cellOpts(extra){ return Object.assign({border:[thin,thin,thin,thin]},extra||{}); }
+    var lastCol=C.days.length;
+    function bordered(r,c,o,isHead,isLast){
+      // outer frame like the template: heavier top and bottom rules, no left/right outer edges
+      o.border=[isHead?thick:thin, c===lastCol?none:thin, isLast?thick:thin, c===0?none:thin];
+      return o;
+    }
+    var rows=[];
+    rows.push([{text:'',options:bordered(0,0,{fill:{color:HEAD}},true)}].concat(C.days.map(function(d,i){
+      var p=d.split('-').map(Number), dt=new Date(Date.UTC(p[0],p[1]-1,p[2]));
+      return {text:p[1]+'/'+p[2]+'('+KDOW[dt.getUTCDay()]+')',options:bordered(0,i+1,{fill:{color:HEAD},bold:true,align:'center'},true)};
+    })));
+    function line(text,o){ return {text:text,options:Object.assign({breakLine:true},o||{})}; }
+    function meetingRuns(list){
+      var runs=[];
+      list.forEach(function(b,i){
+        if(i) runs.push(line(' ',{fontSize:5}));
+        runs.push({text:fmt(b.s)+' ~ '+fmt(b.e)+'   ',options:{}});
+        runs.push(line(b.track,{fontSize:8.5,color:'666666'}));
+        runs.push(line((b.info.company||'Booked')+' 미팅'+(b.state==='hold'?' (가예약)':''),{bold:true}));
+      });
+      return runs;
+    }
+    var ROWS=[
+      {label:'조식', meal:meals.breakfast, pick:function(){return false}},
+      {label:'오전', pick:function(b){return b.s<720}},
+      {label:'중식', meal:meals.lunch, pick:function(b){return b.s>=720 && b.s<780}},
+      {label:'오후', pick:function(b){return b.s>=780}},
+      {label:'석식', meal:meals.dinner, pick:function(){return false}}
+    ];
+    ROWS.forEach(function(R,ri){
+      var isLast=ri===ROWS.length-1;
+      var row=[{text:R.label,options:bordered(ri+1,0,{bold:true,align:'center'},false,isLast)}];
+      C.days.forEach(function(d,ci){
+        var runs=[];
+        if(R.meal) runs.push(line(R.meal));
+        var list=dayMeetings(d).filter(R.pick);
+        if(R.meal && list.length) runs.push(line(' ',{fontSize:5}));
+        runs=runs.concat(meetingRuns(list));
+        row.push({text:runs.length?runs:'',options:bordered(ri+1,ci+1,{},false,isLast)});
+      });
+      rows.push(row);
+    });
+    var labelW=0.8, tableW=12.4, dayW=(tableW-labelW)/C.days.length;
+    s.addTable(rows,{x:0.47,y:1.08,w:tableW,colW:[labelW].concat(C.days.map(function(){return dayW})),
+      rowH:[0.5,0.5,1.65,0.5,2.0,0.85],
+      fontFace:FONT,fontSize:C.days.length>5?8.5:10.5,color:INK,valign:'middle',margin:C.days.length>5?[0.04,0.06,0.04,0.06]:[0.05,0.15,0.05,0.15]});
+    return s;
+  }
+  // ---- Slide 2+: one row per partner company with its meetings, point(s) of contact and additional attendees ----
+  function dayLabel(d){
+    var KDOW=['일','월','화','수','목','금','토'], p=d.split('-').map(Number), dt=new Date(Date.UTC(p[0],p[1]-1,p[2]));
+    return p[1]+'/'+p[2]+'('+KDOW[dt.getUTCDay()]+')';
+  }
+  function companyContacts(){
+    var map={};
+    function co(name){ return map[name]||(map[name]={company:name,meetings:{},pocs:[],atts:[],addrs:[],seen:{},first:'~'}); }
+    function addPerson(c,list,p){
+      var id=((p.email||'')+'|'+(p.name||'')).toLowerCase();
+      if(id==='|'||c.seen[id]) return; c.seen[id]=1; list.push(p);
+    }
+    C.days.forEach(function(d){
+      C.tracks.forEach(function(t){
+        // meetings (consecutive hours merged); the same block on both tracks is listed once
+        meetingBlocks(t.id,d).forEach(function(b){
+          if(!b.info.company) return;
+          var c=co(b.info.company), mk=d+'|'+fmt(b.s)+'|'+fmt(b.e)+'|'+b.state;
+          var m=c.meetings[mk]||(c.meetings[mk]={d:d,s:b.s,e:b.e,state:b.state,tracks:[]});
+          if(m.tracks.indexOf(t.name)<0) m.tracks.push(t.name);
+          if(d+fmt(b.s)<c.first) c.first=d+fmt(b.s);
+        });
+        // contacts from every booked/held hour, so a different POC on another hour is not lost
+        hours.forEach(function(h){
+          var k=key(t.id,d,h), st=state(k), info=details[k];
+          if((st!=='booked'&&st!=='hold') || !info || !info.company) return;
+          var c=co(info.company);
+          if(info.name||info.email||info.phone) addPerson(c,c.pocs,{name:info.name,email:info.email,phone:info.phone});
+          (info.attendees||[]).forEach(function(a){ addPerson(c,c.atts,a); });
+          if(info.address && c.addrs.indexOf(info.address)<0) c.addrs.push(info.address);
+        });
+      });
+    });
+    return Object.keys(map).map(function(n){ return map[n]; })
+      .sort(function(a,b){ return a.first.localeCompare(b.first) || a.company.localeCompare(b.company); });
+  }
+  function buildContactSlides(pptx, now){
+    var FONT='Malgun Gothic', INK='111111', GRAY='555555', LINE='8C8C8C', HEAD='E9E9E9';
+    var thin={type:'solid',pt:0.75,color:LINE}, none={type:'none'};
+    var list=companyContacts();
+    function finish(runs){ if(!runs.length) return [{text:'—',options:{color:'999999'}}]; delete runs[runs.length-1].options.breakLine; return runs; }
+    function L(text,o){ return {text:text,options:Object.assign({breakLine:true},o||{})}; }
+    var rows=list.map(function(c){
+      var meet=[], poc=[], att=[], addr=[];
+      var ms=Object.keys(c.meetings).sort().map(function(k){ return c.meetings[k]; });
+      ms.forEach(function(m){
+        var tail=(m.state==='hold'?' (가예약)':'')+(m.tracks.length<C.tracks.length?' · '+m.tracks.join(', '):'');
+        meet.push(L(dayLabel(m.d)+' '+fmt(m.s)+' ~ '+fmt(m.e)+tail));
+      });
+      var pocLines=0;
+      c.pocs.forEach(function(p,i){
+        if(i){ poc.push(L(' ',{fontSize:4})); pocLines+=0.4; }
+        if(p.name){ poc.push(L(p.name,{bold:true})); pocLines++; }
+        if(p.email){ poc.push(L(p.email,{color:GRAY})); pocLines++; }
+        if(p.phone){ poc.push(L(p.phone,{color:GRAY})); pocLines++; }
+      });
+      c.atts.forEach(function(a){
+        if(a.name && a.email){ att.push({text:a.name+'  ',options:{bold:true}}); att.push(L(a.email,{color:GRAY})); }
+        else att.push(L(a.name||a.email,a.name?{bold:true}:{color:GRAY}));
+      });
+      c.addrs.forEach(function(a){ addr.push(L(a)); });
+      var lines=Math.max(1,ms.length,pocLines,c.atts.length,c.addrs.length*1.5);
+      return {lines:lines,cells:[[L(c.company,{bold:true})],meet,poc,att,addr]};
+    });
+    // Split onto as many slides as needed so long lists never run off the page.
+    var BUDGET=5.7, LH=0.175, PAD=0.14, pages=[[]], used=0;
+    rows.forEach(function(r){
+      var h=r.lines*LH+PAD;
+      if(used+h>BUDGET && pages[pages.length-1].length){ pages.push([]); used=0; }
+      pages[pages.length-1].push(r); used+=h;
+    });
+    var HEADS=['업체','미팅 일정','Point of Contact','추가 참석자','장소'];
+    var colW=[2.0,2.75,2.75,3.1,1.8];
+    pages.forEach(function(page,pi){
+      var s=pptx.addSlide();
+      var title='업체별 연락처'+(pages.length>1?' ('+(pi+1)+'/'+pages.length+')':'');
+      s.addText(title,{x:0.45,y:0.22,w:7.4,h:0.55,fontFace:FONT,fontSize:22,bold:true,color:INK,margin:0,valign:'middle'});
+      s.addText((now.getMonth()+1)+'/'+now.getDate()+'/'+String(now.getFullYear()).slice(2)+' 업데이트 기준',{x:7.9,y:0.3,w:3,h:0.4,fontFace:FONT,fontSize:10,bold:true,color:INK,margin:0,valign:'middle'});
+      s.addShape(pptx.ShapeType.line,{x:0,y:0.88,w:13.33,h:0,line:{color:INK,width:0.75}});
+      if(!page.length){
+        s.addText('No booked or held meetings with a company name yet.',{x:0.47,y:1.2,w:12,h:0.5,fontFace:FONT,fontSize:12,color:GRAY,margin:0});
+        return;
+      }
+      var head=HEADS.map(function(h,i){ return {text:h,options:{fill:{color:HEAD},bold:true,align:'center',border:[{type:'solid',pt:1.5,color:LINE},i===HEADS.length-1?none:thin,thin,i===0?none:thin]}}; });
+      var body=page.map(function(r,ri){
+        var last=ri===page.length-1;
+        return r.cells.map(function(runs,ci){
+          return {text:finish(runs),options:{valign:'top',border:[thin,ci===HEADS.length-1?none:thin,last?{type:'solid',pt:1.5,color:LINE}:thin,ci===0?none:thin]}};
+        });
+      });
+      s.addTable([head].concat(body),{x:0.47,y:1.08,w:12.4,colW:colW,
+        rowH:[0.4].concat(page.map(function(r){ return r.lines*LH+PAD; })),
+        fontFace:FONT,fontSize:9.5,color:INK,valign:'middle',margin:[0.05,0.1,0.05,0.1]});
+    });
+  }
+  function openPptDialog(){
+    if(snap()!==savedSnap){ msg('Save or discard your changes before exporting.',true); return; }
+    var m={}; try{ m=JSON.parse(store('ces27-ppt-meals')||'{}'); }catch(e){}
+    $('mBreakfast').value=m.breakfast!=null?m.breakfast:'';
+    $('mLunch').value=m.lunch!=null?m.lunch:'12:00 ~ 13:00 중식';
+    $('mDinner').value=m.dinner!=null?m.dinner:'';
+    $('pptDlg').showModal(); $('mBreakfast').focus();
+  }
+  async function exportPpt(meals){
+    msg('Building PowerPoint…');
+    try{ await loadPptLib(); }catch(e){ msg('Could not load the PowerPoint library. Check your connection and try again.',true); return; }
+    var now=new Date();
+    var pptx=new PptxGenJS(); pptx.layout='LAYOUT_WIDE'; // 13.33 x 7.5 in
+    buildSlide(pptx, meals, now);
+    buildContactSlides(pptx, now);
+    var stamp=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
+    try{ await pptx.writeFile({fileName:'LG_RnD_CES2027_Partner_Meetings_'+stamp+'.pptx'}); msg('PowerPoint downloaded.'); }
+    catch(e){ msg('Could not create the PowerPoint file. Try again.',true); }
+  }
+  $('pptBtn').addEventListener('click',openPptDialog);
+  $('pptCancel').addEventListener('click',function(){ $('pptDlg').close(); });
+  $('pptForm').addEventListener('submit',function(e){
+    e.preventDefault();
+    var meals={breakfast:$('mBreakfast').value.trim(),lunch:$('mLunch').value.trim(),dinner:$('mDinner').value.trim()};
+    store('ces27-ppt-meals',JSON.stringify(meals));
+    $('pptDlg').close(); exportPpt(meals);
+  });
+  // A small "Admin" button in the top-right corner opens a compact login popover.
+  // Once unlocked, all controls live in the orange admin bar.
+  function closePopover(){ $('adminBox').hidden=true; $('adminToggle').setAttribute('aria-expanded','false'); }
+  function openAdmin(){
+    var t=store('ces27-admin-token'), p=store('ces27-admin-pass');
+    if(t&&p){ unlock(t,p); return; }   // this browser already has a saved login
+    $('adminBox').hidden=false; $('adminToggle').setAttribute('aria-expanded','true'); $('tokenInput').focus();
+  }
+  function exitAdmin(){
+    if(snap()!==savedSnap){ msg('Unsaved changes. Save or discard them first.',true); return; }
+    // back to the partner view; the saved login stays, so the next "Admin" click unlocks straight away
+    admin=false; token=null; pass=null; details={};
+    $('adminToggle').hidden=false; msg('');
+    if(location.hash==='#admin') history.replaceState(null,'',location.pathname+location.search);
+    load();
+  }
+  $('exitBtn').addEventListener('click',exitAdmin);
+  $('adminToggle').addEventListener('click',function(e){ e.stopPropagation(); if($('adminBox').hidden) openAdmin(); else closePopover(); });
+  $('adminBox').addEventListener('click',function(e){ e.stopPropagation(); });
+  document.addEventListener('click',function(){ if(!$('adminBox').hidden) closePopover(); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape' && !$('adminBox').hidden){ closePopover(); $('adminToggle').focus(); } });
+  function checkHash(){ if(location.hash==='#admin' && !admin) openAdmin(); }
+  window.addEventListener('hashchange',checkHash);
+
+  render();
+  load();
+  checkHash();
+})();
+</script>
+</body>
+</html>
