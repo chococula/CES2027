@@ -1019,11 +1019,20 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     });
     return out;
   }
+  // Who handles a follow-up: the partner's people in this meeting, then the LG attendees.
   function fillOwner(o,val){
     var cur=val!=null?val:o.value; o.textContent='';
-    var none=document.createElement('option'); none.value=''; none.textContent='Partner contact'; o.appendChild(none);
-    var list=partnerNames(); if(cur && list.indexOf(cur)<0) list.push(cur);
-    list.forEach(function(n){ var x=document.createElement('option'); x.value=n; x.textContent=n; o.appendChild(x); });
+    var none=document.createElement('option'); none.value=''; none.textContent='—'; o.appendChild(none);
+    var seen={};
+    function group(label,list){
+      list=list.filter(function(n){ return n && !seen[n]; }); if(!list.length) return;
+      var g=document.createElement('optgroup'); g.label=label;
+      list.forEach(function(n){ seen[n]=1; var x=document.createElement('option'); x.value=n; x.textContent=n; g.appendChild(x); });
+      o.appendChild(g);
+    }
+    group('Partner',partnerNames());
+    group('LG',people.map(function(p){ return p.name; }));
+    if(cur && !seen[cur]) group('Saved',[cur]);
     o.value=cur||'';
   }
   function addFuRow(f){
@@ -1031,7 +1040,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     var cb=el('input'); cb.type='checkbox'; cb.className='fudone'; cb.checked=!!(f&&f.done); cb.setAttribute('aria-label','Done');
     cb.addEventListener('change',function(){ r.classList.toggle('done',cb.checked); });
     var t=el('input','futext'); t.type='text'; t.autocomplete='off'; t.placeholder='e.g. Send spec sheet by Jan 15'; t.setAttribute('aria-label','Follow-up'); t.value=(f&&f.text)||'';
-    var o=el('select','fuowner'); o.setAttribute('aria-label','Partner contact');
+    var o=el('select','fuowner'); o.setAttribute('aria-label','Who handles it');
     fillOwner(o,(f&&f.owner)?(TRACK[f.owner]||f.owner):'');   // older entries kept an LG person id
     ['focus','mousedown'].forEach(function(ev){ o.addEventListener(ev,function(){ fillOwner(o); }); });
     var x=el('button','attdel','×'); x.type='button'; x.setAttribute('aria-label','Remove follow-up');
