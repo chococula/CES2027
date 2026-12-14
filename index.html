@@ -186,7 +186,8 @@ textarea{resize:vertical;min-height:60px}
 .field .lbl{font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.03em}
 .attlist{display:flex;flex-direction:column;gap:6px}
 .attlist:empty{display:none}
-.attrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:6px;align-items:center}
+.attrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr) auto;gap:6px;align-items:center}
+@media (max-width:560px){.attrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}.attrow .att-phone{grid-column:1 / 3}}
 .attdel{all:unset;cursor:pointer;width:30px;height:30px;text-align:center;line-height:30px;border-radius:6px;color:var(--muted);font-size:18px}
 .attdel:hover{color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,transparent)}
 .attdel:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
@@ -1062,7 +1063,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     Object.keys(details).sort().forEach(function(k){
       var d=details[k]; if(!d) return;
       add({name:d.name,company:d.company,email:d.email,phone:d.phone,address:d.address});
-      (d.attendees||[]).forEach(function(a){ add({name:a.name,email:a.email,company:d.company}); });
+      (d.attendees||[]).forEach(function(a){ add({name:a.name,email:a.email,phone:a.phone,company:d.company}); });
     });
     return out.map(function(c){ var o={}; Object.keys(c).forEach(function(f){ if(c[f]) o[f]=c[f]; }); o.name=(o.name||'').trim(); return o; })
               .sort(function(a,b){ return (a.company||'~').localeCompare(b.company||'~') || a.name.localeCompare(b.name); });
@@ -1102,7 +1103,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       ['company','email','phone','address'].forEach(function(f){ if(o[f]) c[f]=f==='phone'?fmtPhone(o[f]):o[f]; });
     }
     upsert({name:info.name,company:info.company,email:info.email,phone:info.phone,address:info.address});
-    (info.attendees||[]).forEach(function(a){ upsert({name:a.name,email:a.email,company:info.company}); });
+    (info.attendees||[]).forEach(function(a){ upsert({name:a.name,email:a.email,phone:a.phone,company:info.company}); });
   }
   // Additional attendees: any number of name + email rows under the point of contact.
   function addAttRow(a){
@@ -1111,8 +1112,11 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     var m=el('input','att-email'); m.type='email'; m.autocomplete='off'; m.placeholder='Email'; m.setAttribute('aria-label','Attendee email'); m.value=(a&&a.email)||'';
     var x=el('button','attdel','×'); x.type='button'; x.setAttribute('aria-label','Remove attendee');
     x.addEventListener('click',function(){ r.remove(); $('attAdd').focus(); });
-    n.addEventListener('input',function(){ var c=findContact(n.value); if(c&&c.email){ m.value=c.email; m.classList.remove('filled'); void m.offsetWidth; m.classList.add('filled'); } });
-    r.appendChild(n); r.appendChild(m); r.appendChild(x); $('attList').appendChild(r);
+    var ph=el('input','att-phone'); ph.type='tel'; ph.autocomplete='off'; ph.placeholder='Phone'; ph.setAttribute('aria-label','Attendee phone'); ph.value=fmtPhone((a&&a.phone)||''); phoneInput(ph);
+    // a saved name fills the same details as for the point of contact
+    function lit(i){ i.classList.remove('filled'); void i.offsetWidth; i.classList.add('filled'); }
+    n.addEventListener('input',function(){ var c=findContact(n.value); if(!c) return; if(c.email){ m.value=c.email; lit(m); } if(c.phone){ ph.value=fmtPhone(c.phone); lit(ph); } });
+    r.appendChild(n); r.appendChild(m); r.appendChild(ph); r.appendChild(x); $('attList').appendChild(r);
     return n;
   }
   function setAtts(list){ $('attList').textContent=''; (list||[]).forEach(addAttRow); }
@@ -1166,9 +1170,9 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   $('fuAdd').addEventListener('click',function(){ addFuRow().focus(); });
   function readAtts(){
     return [].map.call($('attList').querySelectorAll('.attrow'),function(r){
-      var o={}, n=r.querySelector('.att-name').value.trim(), m=r.querySelector('.att-email').value.trim();
-      if(n) o.name=n; if(m) o.email=m; return o;
-    }).filter(function(o){ return o.name||o.email; });
+      var o={}, n=r.querySelector('.att-name').value.trim(), m=r.querySelector('.att-email').value.trim(), ph=fmtPhone(r.querySelector('.att-phone').value);
+      if(n) o.name=n; if(m) o.email=m; if(ph) o.phone=ph; return o;
+    }).filter(function(o){ return o.name||o.email||o.phone; });
   }
   $('attAdd').addEventListener('click',function(){ addAttRow().focus(); });
   var applyWarned=false;
@@ -1605,8 +1609,9 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
         if(p.phone){ poc.push(L(p.phone,{color:GRAY})); pocLines++; }
       });
       c.atts.forEach(function(a){
-        if(a.name && a.email){ att.push({text:a.name+'  ',options:{bold:true}}); att.push(L(a.email,{color:GRAY})); }
-        else att.push(L(a.name||a.email,a.name?{bold:true}:{color:GRAY}));
+        var rest=[a.email,a.phone].filter(Boolean).join(' · ');
+        if(a.name && rest){ att.push({text:a.name+'  ',options:{bold:true}}); att.push(L(rest,{color:GRAY})); }
+        else att.push(L(a.name||rest,a.name?{bold:true}:{color:GRAY}));
       });
       c.addrs.forEach(function(a){ addr.push(L(a)); });
       var lines=Math.max(1,ms.length,pocLines,c.atts.length,c.addrs.length*1.5);
