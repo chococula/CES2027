@@ -247,7 +247,6 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
         <input id="passInput" type="password" autocomplete="off" placeholder="Admin passphrase" aria-label="Admin passphrase">
       </div>
       <button class="btn" id="loginBtn" type="button">Unlock</button>
-      <button class="adminlink" id="tokenToggle" type="button">Use GitHub token instead</button>
       <p class="msg" id="loginMsg"></p>
     </div>
   </div>
@@ -294,8 +293,8 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       <div class="ppl" id="pplList"></div>
     </div>
     <div class="grid2">
-      <div class="field"><label for="fStart">Starts</label><select id="fStart"></select></div>
-      <div class="field"><label for="fEnd">Ends</label><select id="fEnd"></select></div>
+      <div class="field"><label for="fStart">Starts</label><input id="fStart" type="time" step="60" required></div>
+      <div class="field"><label for="fEnd">Ends</label><input id="fEnd" type="time" step="60" required></div>
     </div>
     <div class="field"><label for="fPick">Saved contact</label><select id="fPick"><option value="">Pick a saved contact to fill in the details…</option></select></div>
     <div class="field"><label for="fCo">Company</label><input id="fCo" type="text" autocomplete="off" list="coList" placeholder="Type or pick a saved partner"><datalist id="coList"></datalist></div>
@@ -391,6 +390,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   "details" holds partner company/contact info, AES-GCM encrypted with the admin passphrase.
   details[k].mid ties together the slots of one meeting, across every person attending it.
   "contacts" is the partner contact book [{id,name,company,email,phone,address}], encrypted the same way.
+  "exact" maps the first slot key of a meeting (per person) to its exact [start, end] minutes, for times that are not on the half hour.
   "vault" holds {token, passphrase} encrypted with the admin login password (PBKDF2, 600k rounds), so admins can sign in with the password alone.
 -->
 <script id="config" type="application/json">
@@ -418,6 +418,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   var ALL = '*';   // the merged "Everyone" column
   var contacts = [];   // partner contact book (admin only, decrypted)
   var vault = null;    // login-password vault as stored (encrypted)
+  var exact = {};      // "<person>|<date>T<first slot>" -> [start, end] in minutes (any minute)
   var people = [], who = new URLSearchParams(location.search).get('who')||'';
   var TRACK = {}, VT = [], NT = 0, ONE = false;   // VT = people shown now; ONE = a single person's view
   function syncPeople(){
@@ -479,7 +480,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   function softOf(info,st){ return st==='booked' && blank(info.company) ? ['company'] : []; }
   function missingOf(info,st){ return softOf(info,st).concat(mustOf(info,st)); }
   function sorted(o){var r={};Object.keys(o).sort().forEach(function(k){r[k]=o[k]});return r}
-  function snap(){return JSON.stringify({s:sorted(slots),d:sorted(details),p:people,c:contacts,v:vault})}
+  function snap(){return JSON.stringify({s:sorted(slots),d:sorted(details),p:people,c:contacts,v:vault,x:sorted(exact)})}
   function savedOf(k){try{var o=JSON.parse(savedSnap);return JSON.stringify([o.s[k]||'open',o.d[k]||null])}catch(e){return ''}}
   function store(k,v){try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v);}catch(e){return null}}
   function whenText(k){var t=k.split('|')[0], r=k.split('|')[1], d=r.slice(0,10), m=keyMin(k), p=parts(d);
@@ -553,7 +554,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     people.forEach(function(p){
       runsOf(p.id,d).forEach(function(r){
         var id=r.sig+'|'+r.s+'|'+r.e, mt=map[id];
-        if(!mt){ mt=map[id]={d:d,s:r.s,e:r.e,st:r.st,info:r.info,people:[],keys:[]}; list.push(mt); }
+        if(!mt){ var x=exactOf(r.keys[0],r.s,r.e); mt=map[id]={d:d,s:r.s,e:r.e,t0:x[0],t1:x[1],st:r.st,info:r.info,people:[],keys:[]}; list.push(mt); }
         mt.people.push(p.id); mt.keys=mt.keys.concat(r.keys);
       });
     });
@@ -571,9 +572,9 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     var miss=admin? missingOf(info,st) : [];
     var b=el('button','slot '+st+(changed?' changed':'')+(miss.length&&!changed?' incomplete':''));
     b.type='button'; b.id='mt-'+mt.d+'-'+mt.s+'-'+mt.lane+suffix;
-    var range=fmt(mt.s)+'–'+fmt(mt.e);
+    var range=fmt(mt.t0)+'–'+fmt(mt.t1);
     if(!admin){
-      b.appendChild(el('span','s',LABEL[st])); if(mt.e-mt.s>STEP) b.appendChild(el('span','t',range));
+      b.appendChild(el('span','s',LABEL[st])); b.appendChild(el('span','t',range));
     } else {
       b.appendChild(el('span','t',range)); b.appendChild(el('span','s',LABEL[st]));
       if(info.company) b.appendChild(el('span','co',info.company));
@@ -586,7 +587,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     var p=parts(mt.d);
     b.setAttribute('aria-label',p.dow+' '+p.mon+' '+p.day+', '+range+', '+LABEL[st]+(admin&&info.company?', '+info.company:'')+(lg?', LG: '+lg:''));
     if(!admin){ b.disabled=true; return b; }
-    b.addEventListener('click',function(){ openEditor(mt.d,mt.s,mt.e,mt); });
+    b.addEventListener('click',function(){ openEditor(mt.d,mt.t0,mt.t1,mt); });
     return b;
   }
   // A free half-hour in one lane: partners click or drag to pick a window; admins click or drag to add a meeting.
@@ -602,6 +603,9 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     b.addEventListener('click',function(){ if(Date.now()-lastPointer<400) return; activate(t,d,m,m+STEP); });
     return b;
   }
+  function parseHM(v){ var m=/^(\d{1,2}):(\d{2})/.exec(v||''); return m? Number(m[1])*60+Number(m[2]) : NaN; }
+  // Exact times of a run of slots starting at key k (falls back to the slot bounds).
+  function exactOf(k,s0,e0){ var x=exact[k]; return (x && x[0]>=s0 && x[1]<=e0 && x[1]>x[0])? x : [s0,e0]; }
   function newMeetingAt(d){ var s0=Math.max(hours[0],Math.min(9*60,hours[hours.length-1])); openEditor(d,s0,s0+60>C.endHour*60?s0+STEP:s0+60,null); }
 
   // ---- click / drag to choose a time range ----
@@ -760,6 +764,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       var cs=(admin&&pass&&remote.contacts)? await decryptDetails(remote.contacts,pass) : [];
       contacts=Array.isArray(cs)?cs:[];
       vault=remote.vault||null;
+      exact=remote.exact||{};
       savedSnap=snap();
       if(admin && restoreDraft()) msg('Restored edits from this browser that were not saved yet. Press Save bookings to store them.',true);
       status.textContent=''; status.className='status';
@@ -792,6 +797,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
           :!data.vault?'Unlocked. Press Login password to let admins sign in with a password instead of the GitHub token.'
           :'Click a block to edit, or drag across slots to set a time range. Apply saves to GitHub.');
       await load();
+      if(setupMode() && !vault) $('vaultBtn').click();
     }catch(e){
       token=null; store('ces27-admin-token',null); store('ces27-admin-pass',null);
       var m={token:'That GitHub token was not accepted. Check it and try again.',
@@ -806,7 +812,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     msg('Checking…');
     var data;
     try{ data=await fetchRemote(); }catch(e){ msg('Could not reach the calendar data. Check your connection and try again.',true); return; }
-    if(!data.vault){ msg('No admin password has been set yet. Sign in once with the GitHub token, then press Login password.',true); return; }
+    if(!data.vault){ msg('Admin sign-in is not set up yet. Ask the calendar owner to finish setup.',true); return; }
     var got;
     try{ got=await openVault(data.vault,pw); }catch(e){ msg('That password is not right.',true); $('pwInput').select(); return; }
     await unlock(got.token,got.pass);
@@ -821,12 +827,10 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     if(!t||!p){ msg('Enter both the GitHub token and the admin passphrase.',true); return; }
     unlock(t,p);
   });
-  $('tokenToggle').addEventListener('click',function(){
-    var show=$('tokenFields').hidden;
-    $('tokenFields').hidden=!show; $('pwInput').hidden=show;
-    $('tokenToggle').textContent=show?'Use the admin password instead':'Use GitHub token instead';
-    msg(''); (show?$('tokenInput'):$('pwInput')).focus();
-  });
+  // Admins sign in with the admin password only. The GitHub token form is reached through "#setup" (first-time setup,
+  // or after the token changed); signing in there with no password set opens the password dialog straight away.
+  function setupMode(){ return location.hash==='#setup'; }
+  function showTokenFields(show){ $('tokenFields').hidden=!show; $('pwInput').hidden=show; }
   ['pwInput','tokenInput','passInput'].forEach(function(id){ $(id).addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); $('loginBtn').click(); } }); });
   $('logoutBtn').addEventListener('click',function(){
     token=null; pass=null; admin=false; details={}; contacts=[];
@@ -835,7 +839,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     $('adminToggle').hidden=false; msg('');
     load();
   });
-  $('discardBtn').addEventListener('click',function(){ var o=JSON.parse(savedSnap); slots=o.s; details=o.d; people=o.p||[]; contacts=o.c||[]; vault=o.v||null; syncPeople(); render(); msg('Changes discarded.'); });
+  $('discardBtn').addEventListener('click',function(){ var o=JSON.parse(savedSnap); slots=o.s; details=o.d; people=o.p||[]; contacts=o.c||[]; vault=o.v||null; exact=o.x||{}; syncPeople(); render(); msg('Changes discarded.'); });
 
   function fillTimes(sel,list,val){
     sel.textContent='';
@@ -861,8 +865,8 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       pl.appendChild(c);
     });
     if(!people.length) pl.appendChild(el('span','msg','No LG attendees yet. Add them under People.'));
-    fillTimes($('fStart'),hours,s);
-    fillTimes($('fEnd'),hours.map(function(m){return m+STEP}),e);
+    $('fStart').min=fmt(hours[0]); $('fStart').max=fmt(C.endHour*60-1); $('fStart').value=fmt(s);
+    $('fEnd').min=fmt(hours[0]+1); $('fEnd').max=fmt(C.endHour*60); $('fEnd').value=fmt(e);
     $('fStatus').value=st;
     $('fCo').value=info.company||''; $('fName').value=info.name||'';
     $('fEmail').value=info.email||''; $('fPhone').value=info.phone||''; $('fAddr').value=info.address||''; $('fNote').value=info.note||'';
@@ -998,15 +1002,19 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   function dlgError(t){ var m=$('dlgMsg'); m.hidden=false; m.textContent=t; }
   $('dlgForm').addEventListener('submit',function(e){
     e.preventDefault();
-    var E=editing, ns=Number($('fStart').value), ne=Number($('fEnd').value), st=$('fStatus').value, m;
+    var E=editing, ns=parseHM($('fStart').value), ne=parseHM($('fEnd').value), st=$('fStatus').value, m;
+    if(isNaN(ns)||isNaN(ne)){ dlgError('Enter a start and an end time.'); (isNaN(ns)?$('fStart'):$('fEnd')).focus(); return; }
+    if(ns<hours[0] || ne>C.endHour*60){ dlgError('Times must be between '+fmt(hours[0])+' and '+fmt(C.endHour*60)+'.'); $('fStart').focus(); return; }
     if(ne<=ns){ dlgError('The end time must be after the start time.'); $('fEnd').focus(); return; }
+    // The calendar is laid out in half hours: the meeting fills every half hour it touches, and keeps its exact minutes.
+    var cs=Math.floor(ns/STEP)*STEP, ce=Math.ceil(ne/STEP)*STEP;
     var sel=[].filter.call($('pplList').querySelectorAll('.chip'),function(c){ return c.getAttribute('aria-pressed')==='true'; }).map(function(c){ return c.dataset.id; });
     var old={}; E.old.forEach(function(k){ old[k]=1; });
     if(st!=='open'){
       if(!sel.length){ dlgError('Click at least one LG attendee.'); var c0=$('pplList').querySelector('.chip'); if(c0) c0.focus(); return; }
       // Warn once when a picked person already has another entry in the new time.
       var clash=[];
-      sel.forEach(function(p){ for(m=ns;m<ne;m+=STEP){ var k=key(p,E.d,m); if(slots[k] && !old[k]){ clash.push(TRACK[p]+' '+fmt(m)); } } });
+      sel.forEach(function(p){ for(m=cs;m<ce;m+=STEP){ var k=key(p,E.d,m); if(slots[k] && !old[k]){ clash.push(TRACK[p]+' '+fmt(m)); } } });
       if(clash.length && !clashWarned){ clashWarned=true; dlgError('Already booked: '+clash.slice(0,6).join(', ')+(clash.length>6?' …':'')+'. Press Apply again to replace those entries.'); return; }
       var mm=markMissing(true);
       if(mm.must.length){ applyWarned=true; $(REQ_INPUT[mm.must[0]][0]).focus(); return; }   // never saved without them
@@ -1016,9 +1024,10 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     Object.keys(info).forEach(function(x){ if(!info[x] || (Array.isArray(info[x]) && !info[x].length)) delete info[x]; });
     info.mid=E.mid||newId('m');
     // Replace the meeting as it was with the meeting as it is now ("Free" just removes it).
-    E.old.forEach(function(k){ delete slots[k]; delete details[k]; });
+    E.old.forEach(function(k){ delete slots[k]; delete details[k]; delete exact[k]; });
     if(st!=='open') sel.forEach(function(p){
-      for(m=ns;m<ne;m+=STEP){ var k=key(p,E.d,m); slots[k]=st; details[k]=JSON.parse(JSON.stringify(info)); }
+      for(m=cs;m<ce;m+=STEP){ var k=key(p,E.d,m); delete exact[k]; slots[k]=st; details[k]=JSON.parse(JSON.stringify(info)); }
+      if(ns!==cs || ne!==ce) exact[key(p,E.d,cs)]=[ns,ne];
     });
     $('dlg').close(); render();
     if(isMeeting(st)) learnContacts(info);
@@ -1091,7 +1100,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     $('vaultOff').hidden=!vault; $('vaultDlg').showModal(); $('vPw').focus();
   });
   $('vaultCancel').addEventListener('click',function(){ $('vaultDlg').close(); });
-  $('vaultOff').addEventListener('click',function(){ vault=null; $('vaultDlg').close(); render(); save(); msg('Login password turned off. Admins now need the GitHub token.'); });
+  $('vaultOff').addEventListener('click',function(){ vault=null; $('vaultDlg').close(); doneMsg='Login password turned off. Admins now need the GitHub token (#setup).'; render(); save(); });
   $('vaultForm').addEventListener('submit',async function(e){
     e.preventDefault();
     var a=$('vPw').value, b=$('vPw2').value;
@@ -1099,7 +1108,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     if(a!==b){ vaultMsg('The two passwords are different.'); $('vPw2').focus(); return; }
     vaultMsg('Encrypting…');
     vault=await sealVault(a);
-    $('vaultDlg').close(); render(); save();
+    $('vaultDlg').close(); doneMsg='Login password saved to GitHub. From now on admins sign in with the password alone.'; render(); save();
   });
 
   // ---- People (admin): the calendar's columns ----
@@ -1176,17 +1185,18 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     }catch(e){ return false; }
   }
 
-  var saveAgain=false;
+  var saveAgain=false, doneMsg=null;   // doneMsg: what to say once the pending save has reached GitHub
   async function save(retried){
     if(saving){ saveAgain=true; return; }
     if(snap()===savedSnap) return;
     saving=true; render(); msg('Saving…');
     try{
       var clean={}; Object.keys(details).forEach(function(k){ if(slots[k]) clean[k]=details[k]; }); details=clean;
+      var cx={}; Object.keys(exact).forEach(function(k){ if(slots[k]) cx[k]=exact[k]; }); exact=cx;
       var sent=snap();  // what this save writes; edits made while it is in flight stay unsaved and go in the next save
       var blob=Object.keys(details).length? await encryptDetails(sorted(details),pass,remote&&remote.details) : null;
       var cblob=contacts.length? await encryptDetails(contacts,pass,(remote&&(remote.contacts||remote.details))) : null;
-      var body={people:people,slots:sorted(slots),details:blob,contacts:cblob,vault:vault,updated:new Date().toISOString()};
+      var body={people:people,slots:sorted(slots),details:blob,contacts:cblob,vault:vault,exact:sorted(exact),updated:new Date().toISOString()};
       var payload={message:'Update CES 2027 bookings',content:textb64(JSON.stringify(body,null,2)+'\n'),branch:C.branch};
       if(sha) payload.sha=sha;
       var r=await fetch(API,{method:'PUT',headers:Object.assign(headers(),{'Content-Type':'application/json'}),body:JSON.stringify(payload)});
@@ -1194,11 +1204,15 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       saving=false;
       if(r.ok){
         sha=j.content.sha; remote=body; savedSnap=sent; backupDraft(); render();
-        msg('Saved to GitHub. Partners see Booked when they open or refresh the page; the details stay encrypted.');
+        msg(doneMsg||'Saved to GitHub. Partners see Booked when they open or refresh the page; the details stay encrypted.'); doneMsg=null;
       } else if((r.status===409||r.status===422) && !retried){
         // someone saved in between: load theirs, re-apply only my edits on top, save once more
         var ch=localChanges(), lp=peopleChanged()?people:null, lc=contactsChanged()?contacts:null; await load(); applyChanges(ch); if(lp){ people=lp; syncPeople(); } if(lc) contacts=lc; render(); saving=false; await save(true); return;
-      } else { render(); msg('Save failed (GitHub error '+r.status+'). Your changes are kept in this browser; press Save bookings to retry.',true); }
+      } else {
+        doneMsg=null; render();
+        var why=(r.status===401||r.status===403||r.status===404)?' The GitHub token may not have write access to '+C.repo+' (Contents: Read and write).':'';
+        msg('Save failed (GitHub error '+r.status+').'+why+' Your changes are kept in this browser; press Save to retry.',true);
+      }
     }catch(e){ saving=false; render(); msg('Save failed: no connection to GitHub. Your changes are kept in this browser; press Save bookings to retry.',true); }
     if(saveAgain){ saveAgain=false; save(); }
   }
@@ -1218,8 +1232,9 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       if(st!=='booked' && st!=='hold'){ cur=null; return; }
       var info=details[k]||{}, id=st+'|'+(info.mid||info.company||'');
       if(cur && cur.id===id && cur.e===h){ cur.e=h+STEP; return; }
-      cur={id:id,s:h,e:h+STEP,state:st,info:info}; out.push(cur);
+      cur={id:id,s:h,e:h+STEP,state:st,info:info,k:k}; out.push(cur);
     });
+    out.forEach(function(b){ var x=exactOf(b.k,b.s,b.e); b.s=x[0]; b.e=x[1]; });
     return out;
   }
   // Every meeting on one day for the people in view, sorted by start time; a meeting several people attend is listed once.
@@ -1418,6 +1433,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   function closePopover(){ $('adminBox').hidden=true; $('adminToggle').setAttribute('aria-expanded','false'); }
   function openAdmin(){
     var t=store('ces27-admin-token'), p=store('ces27-admin-pass');
+    showTokenFields(setupMode());
     if(t&&p){ unlock(t,p); return; }   // this browser already has a saved login
     $('adminBox').hidden=false; $('adminToggle').setAttribute('aria-expanded','true'); ($('tokenFields').hidden?$('pwInput'):$('tokenInput')).focus();
   }
@@ -1426,7 +1442,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     // back to the partner view; the saved login stays, so the next "Admin" click unlocks straight away
     admin=false; token=null; pass=null; details={}; contacts=[];
     $('adminToggle').hidden=false; msg('');
-    if(location.hash==='#admin') history.replaceState(null,'',location.pathname+location.search);
+    if(location.hash==='#admin'||location.hash==='#setup') history.replaceState(null,'',location.pathname+location.search);
     load();
   }
   $('exitBtn').addEventListener('click',exitAdmin);
@@ -1434,7 +1450,10 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   $('adminBox').addEventListener('click',function(e){ e.stopPropagation(); });
   document.addEventListener('click',function(){ if(!$('adminBox').hidden) closePopover(); });
   document.addEventListener('keydown',function(e){ if(e.key==='Escape' && !$('adminBox').hidden){ closePopover(); $('adminToggle').focus(); } });
-  function checkHash(){ if(location.hash==='#admin' && !admin) openAdmin(); }
+  function checkHash(){
+    showTokenFields(setupMode());
+    if((location.hash==='#admin'||setupMode()) && !admin) openAdmin();
+  }
   window.addEventListener('hashchange',checkHash);
 
   render();
