@@ -109,6 +109,12 @@ body:not(.admin) .slot .s{font-size:11.5px;font-weight:600}
 .slot.sel{box-shadow:inset 0 0 0 2.5px var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--sheet));color:var(--accent)}
 .slot.sel.bad{box-shadow:inset 0 0 0 2.5px var(--danger);background:color-mix(in srgb,var(--danger) 12%,var(--sheet));color:var(--danger)}
 body.dragging,body.dragging *{cursor:ns-resize!important}
+body.moving,body.moving *{cursor:grabbing!important;user-select:none}
+.admin .slot.mtb{cursor:grab}
+.slot.lifted{opacity:.45}
+.slot.droptarget{box-shadow:inset 0 0 0 2.5px var(--accent)!important;background:color-mix(in srgb,var(--accent) 18%,var(--sheet))!important}
+.movetip{position:fixed;z-index:30;pointer-events:none;background:var(--ink);color:var(--sheet);font-family:var(--f-mono);font-size:12px;padding:4px 8px;border-radius:6px;white-space:nowrap}
+.movetip.bad{background:var(--danger)}
 
 .slot{all:unset;box-sizing:border-box;width:100%;min-height:40px;border-radius:6px;padding:5px 7px;display:flex;flex-direction:column;justify-content:center;cursor:pointer;font-family:var(--f-display);transition:box-shadow .12s ease;overflow-wrap:anywhere}
 .slot .t{font-family:var(--f-mono);font-size:11.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -313,8 +319,9 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       <div class="ppl" id="pplList"></div>
     </div>
     <div class="grid2">
-      <div class="field"><label for="fStart">Starts</label><input id="fStart" type="time" step="60" required></div>
-      <div class="field"><label for="fEnd">Ends</label><input id="fEnd" type="time" step="60" required></div>
+      <div class="field"><label for="fStart">Starts</label><input id="fStart" type="text" inputmode="numeric" list="tList" autocomplete="off" placeholder="HH:MM"></div>
+      <div class="field"><label for="fEnd">Ends</label><input id="fEnd" type="text" inputmode="numeric" list="tList" autocomplete="off" placeholder="HH:MM"></div>
+      <datalist id="tList"></datalist>
     </div>
     <div class="field"><label for="fPick">Saved contact</label><select id="fPick"><option value="">Pick a saved contact to fill in the details…</option></select></div>
     <div class="field"><label for="fCo">Company</label><input id="fCo" type="text" autocomplete="off" list="coList" placeholder="Type or pick a saved partner"><datalist id="coList"></datalist></div>
@@ -625,7 +632,9 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     var p=parts(mt.d);
     b.setAttribute('aria-label',p.dow+' '+p.mon+' '+p.day+', '+range+', '+LABEL[st]+(admin&&info.company?', '+info.company:'')+(lg?', LG: '+lg:''));
     if(!admin){ b.disabled=true; return b; }
-    b.addEventListener('click',function(){ openEditor(mt.d,mt.t0,mt.t1,mt); });
+    b.classList.add('mtb'); b.dataset.d=mt.d; b.dataset.s=mt.s; b.dataset.e=mt.e;
+    b.addEventListener('pointerdown',function(ev){ startMove(ev,mt,b); });
+    b.addEventListener('click',function(){ if(Date.now()-lastPointer<400) return; openEditor(mt.d,mt.t0,mt.t1,mt); });
     return b;
   }
   // A free half-hour in one lane: partners click or drag to pick a window; admins click or drag to add a meeting.
@@ -641,7 +650,16 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     b.addEventListener('click',function(){ if(Date.now()-lastPointer<400) return; activate(t,d,m,m+STEP); });
     return b;
   }
-  function parseHM(v){ var m=/^(\d{1,2}):(\d{2})/.exec(v||''); return m? Number(m[1])*60+Number(m[2]) : NaN; }
+  // Times are picked from the half-hour list or typed: "10:05", "1005", "10.05" and "10" all work.
+  function parseHM(v){
+    v=(v||'').trim(); var m=/^(\d{1,2})[:.\s]?(\d{2})$/.exec(v) || /^(\d{1,2})$/.exec(v);
+    if(!m) return NaN; var h=Number(m[1]), mi=Number(m[2]||0);
+    return (h>24||mi>59)? NaN : h*60+mi;
+  }
+  (function(){
+    var l=$('tList'); hours.concat([C.endHour*60]).forEach(function(m){ var o=document.createElement('option'); o.value=fmt(m); l.appendChild(o); });
+    ['fStart','fEnd'].forEach(function(id){ $(id).addEventListener('change',function(){ var v=parseHM(this.value); if(!isNaN(v)) this.value=fmt(v); }); });
+  })();
   // Exact times of a run of slots starting at key k (falls back to the slot bounds).
   function exactOf(k,s0,e0){ var x=exact[k]; return (x && x[0]>=s0 && x[1]<=e0 && x[1]>x[0])? x : [s0,e0]; }
   function newMeetingAt(d){ var s0=Math.max(hours[0],Math.min(9*60,hours[hours.length-1])); openEditor(d,s0,s0+60>C.endHour*60?s0+STEP:s0+60,null); }
@@ -677,7 +695,78 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     var r=drag; drag=null; lastPointer=Date.now(); paintSel(); document.body.classList.remove('dragging');
     activate(r.t,r.d,r.s,r.e);
   });
-  document.addEventListener('pointercancel',function(){ drag=null; paintSel(); document.body.classList.remove('dragging'); });
+  document.addEventListener('pointercancel',function(){ drag=null; paintSel(); document.body.classList.remove('dragging'); endMove(); });
+
+  // ---- admin: drag a meeting to another time or day ----
+  // Press on a meeting and drag; the time under the pointer moves by whole half hours and the meeting keeps its length
+  // and exact minutes. A plain click (no movement) still opens the editor.
+  var mv=null;
+  function timeAt(b,y){
+    if(!b || !b.dataset.d) return null;
+    var s0=+b.dataset.s, e0=+b.dataset.e, n=Math.max(1,(e0-s0)/STEP), r=b.getBoundingClientRect();
+    var i=Math.min(n-1,Math.max(0,Math.floor((y-r.top)/Math.max(1,r.height)*n)));
+    return {d:b.dataset.d, m:s0+i*STEP};
+  }
+  function startMove(ev,mt,b){
+    if(!admin || ev.button!==0 || ev.pointerType==='touch') return;
+    var at=timeAt(b,ev.clientY); if(!at) return;
+    mv={mt:mt,b:b,x:ev.clientX,y:ev.clientY,grab:at,moved:false,to:null};
+  }
+  function moveTarget(ev){
+    var x=document.elementFromPoint(ev.clientX,ev.clientY), b=x&&x.closest&&x.closest('.board .slot, .cards .slot');
+    var at=timeAt(b,ev.clientY); if(!at) return null;
+    var delta=at.m-mv.grab.m, ns=mv.mt.t0+delta, ne=mv.mt.t1+delta;
+    return {d:at.d,delta:delta,ns:ns,ne:ne,ok:ns>=hours[0] && ne<=C.endHour*60, same:at.d===mv.mt.d && delta===0};
+  }
+  function paintDrop(to){
+    document.querySelectorAll('.slot.droptarget').forEach(function(b){ b.classList.remove('droptarget'); });
+    var tip=$('moveTip');
+    if(!to){ if(tip) tip.hidden=true; return; }
+    if(!tip){ tip=el('div','movetip'); tip.id='moveTip'; document.body.appendChild(tip); }
+    var p=parts(to.d); tip.hidden=false; tip.classList.toggle('bad',!to.ok);
+    tip.textContent=to.ok? p.dow+' '+p.mon+' '+p.day+'  '+fmt(to.ns)+'–'+fmt(to.ne) : 'Outside '+fmt(hours[0])+'–'+fmt(C.endHour*60);
+    if(!to.ok) return;
+    var cs=Math.floor(to.ns/STEP)*STEP, ce=Math.ceil(to.ne/STEP)*STEP;
+    document.querySelectorAll('.board .slot.open').forEach(function(b){ if(b.dataset.d===to.d && +b.dataset.s>=cs && +b.dataset.s<ce) b.classList.add('droptarget'); });
+  }
+  document.addEventListener('pointermove',function(ev){
+    if(!mv) return;
+    if(!mv.moved){
+      if(Math.abs(ev.clientX-mv.x)+Math.abs(ev.clientY-mv.y)<6) return;
+      mv.moved=true; mv.b.classList.add('lifted'); document.body.classList.add('moving');
+    }
+    mv.to=moveTarget(ev); paintDrop(mv.to);
+    var tip=$('moveTip'); if(tip){ tip.style.left=(ev.clientX+14)+'px'; tip.style.top=(ev.clientY+14)+'px'; }
+  });
+  function endMove(){
+    if(!mv) return;
+    if(mv.b) mv.b.classList.remove('lifted');
+    document.body.classList.remove('moving'); paintDrop(null); mv=null;
+  }
+  document.addEventListener('pointerup',function(){
+    if(!mv) return;
+    var m=mv; if(m.moved) lastPointer=Date.now();
+    var to=m.moved?m.to:null; endMove();
+    if(to && to.ok && !to.same) moveMeeting(m.mt,to.d,to.ns,to.ne);
+    else if(to && !to.ok) msg('A meeting has to stay between '+fmt(hours[0])+' and '+fmt(C.endHour*60)+'.',true);
+  });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape' && mv){ lastPointer=Date.now(); endMove(); } });
+  function moveMeeting(mt,d2,ns,ne){
+    var cs=Math.floor(ns/STEP)*STEP, ce=Math.ceil(ne/STEP)*STEP, old={}, m;
+    mt.keys.forEach(function(k){ old[k]=1; });
+    var clash=[];
+    mt.people.forEach(function(p){ for(m=cs;m<ce;m+=STEP){ var k=key(p,d2,m); if(slots[k] && !old[k]) clash.push(TRACK[p]+' '+fmt(m)); } });
+    if(clash.length && !confirm('This overlaps: '+clash.slice(0,6).join(', ')+(clash.length>6?' …':'')+'.\nMove anyway and replace those entries?')) return;
+    var info=details[mt.keys[0]]||null, st=mt.st;
+    mt.keys.forEach(function(k){ delete slots[k]; delete details[k]; delete exact[k]; });
+    mt.people.forEach(function(p){
+      for(m=cs;m<ce;m+=STEP){ var k=key(p,d2,m); delete exact[k]; slots[k]=st; if(info) details[k]=JSON.parse(JSON.stringify(info)); else delete details[k]; }
+      if(ns!==cs || ne!==ce) exact[key(p,d2,cs)]=[ns,ne];
+    });
+    var p2=parts(d2);
+    doneMsg='Moved'+(info&&info.company?' '+info.company:'')+' to '+p2.dow+' '+p2.mon+' '+p2.day+' '+fmt(ns)+'–'+fmt(ne)+'. Saved to GitHub.';
+    render(); save();
+  }
   function activate(t,d,s,e){
     if(admin){ openEditor(d,s,e,null); return; }
     if(!rangeOk(t,d,s,e)){ $('pickText').textContent='That range includes time that is already taken. Pick only open slots.'; return; }
@@ -904,8 +993,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       pl.appendChild(c);
     });
     if(!people.length) pl.appendChild(el('span','msg','No LG attendees yet. Add them under People.'));
-    $('fStart').min=fmt(hours[0]); $('fStart').max=fmt(C.endHour*60-1); $('fStart').value=fmt(s);
-    $('fEnd').min=fmt(hours[0]+1); $('fEnd').max=fmt(C.endHour*60); $('fEnd').value=fmt(e);
+    $('fStart').value=fmt(s); $('fEnd').value=fmt(e);
     $('fStatus').value=st;
     $('fCo').value=info.company||''; $('fName').value=info.name||'';
     $('fEmail').value=info.email||''; $('fPhone').value=info.phone||''; $('fAddr').value=info.address||''; $('fNote').value=info.note||'';
