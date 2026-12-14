@@ -6,7 +6,7 @@
 <title>LG R&amp;D CES 2027 Partner Meetings</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: a booking ledger. Each day is split into two track columns (SW QA | App Dev); time slots run down. Phone stacks days. */
+/* Layout: a booking ledger. One column per day (per track, if config lists several); time slots run down. Phone stacks days. */
 :root{
   color-scheme:light;
   --ink:#16202e; --muted:#5d6878; --ground:#f3f5f8; --sheet:#ffffff; --rule:#dce1e8; --rule-strong:#b9c2cf;
@@ -55,6 +55,8 @@ body.admin .adminbar{display:flex}
 .popover{width:min(280px, calc(100vw - 32px));background:var(--sheet);border:1px solid var(--rule-strong);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 28px rgba(10,15,25,.18)}
 .popover input{font-family:var(--f-mono);font-size:13px;width:100%}
 .popover .msg{font-size:12px}
+.tokenfields{display:flex;flex-direction:column;gap:8px}
+.popover .adminlink{align-self:flex-start;padding:0;opacity:.8}
 .wrap{position:relative;max-width:1280px;margin:0 auto;padding-block:40px 64px;display:flex;flex-direction:column;gap:28px}
 header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:20px}
 .eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
@@ -156,6 +158,8 @@ dialog .when{font-family:var(--f-mono);font-size:13px;color:var(--muted);margin:
 .field{display:flex;flex-direction:column;gap:4px}
 .field label{font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.03em}
 .field.missing label{color:var(--danger)}
+.req{color:var(--danger);font-weight:700}
+.reqnote{margin:-6px 0 0;font-size:12px;color:var(--muted)}
 .field.missing input{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger);background:color-mix(in srgb,var(--danger) 8%,var(--ground))}
 .dlg-msg{margin:0;font-size:13px;color:var(--danger)}
 .admin .slot.incomplete{box-shadow:inset 0 0 0 2px var(--danger)}
@@ -172,15 +176,45 @@ textarea{resize:vertical;min-height:60px}
 .attdel:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .btn.small{font-size:13px;padding:6px 12px;align-self:flex-start;margin-top:2px}
 dialog{max-height:calc(100dvh - 32px)}
+dialog.wide{width:min(980px, calc(100vw - 32px))}
+.crow{display:grid;grid-template-columns:1.1fr 1fr 1.3fr .9fr 1.2fr auto;gap:6px;align-items:center}
+.crow.head{font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.03em}
+.crow input{font-size:13px;padding:6px 8px}
+.crows{display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto}
+.cimport summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--accent)}
+.cimport textarea{width:100%;margin-top:8px;font-family:var(--f-mono);font-size:12.5px}
+.filled{animation:filled 1.2s ease}
+@keyframes filled{from{background:color-mix(in srgb,var(--open) 30%,var(--ground))}to{background:var(--ground)}}
+@media (max-width:720px){.crow{grid-template-columns:1fr 1fr}.crow.head{display:none}}
+@media (prefers-reduced-motion: reduce){.filled{animation:none}}
 @media (max-width:480px){.grid2{grid-template-columns:1fr}}
 
 .cards{display:none;flex-direction:column;gap:14px}
 .daycard{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;overflow:hidden}
 .daycard .dayhead{border-bottom:1px solid var(--rule)}
-.daycard .cols{display:grid;grid-template-columns:1fr 1fr}
+.daycard .cols{display:grid;grid-template-columns:repeat(var(--nt,2),minmax(0,1fr))}
 .daycard .col{display:flex;flex-direction:column;gap:6px;padding:8px;min-width:0}
 .daycard .col + .col{border-left:1px dashed var(--rule)}
 .daycard .trackhead{padding:2px 2px 4px}
+.viewbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.viewbar label{font-size:13px;font-weight:600;color:var(--muted)}
+.viewbar select{min-width:220px;font-weight:600}
+.empty{padding:28px 24px;color:var(--muted)}
+.ppl{display:flex;flex-wrap:wrap;gap:6px}
+.chip{all:unset;box-sizing:border-box;cursor:pointer;font-size:13.5px;font-weight:600;padding:6px 12px;border-radius:999px;color:var(--muted);box-shadow:inset 0 0 0 1px var(--rule-strong)}
+.chip:hover{color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--sheet);box-shadow:none}
+.chip[aria-pressed="true"]::before{content:"✓ "}
+.chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.slot .lg{font-size:11.5px;font-weight:600;color:var(--accent);margin-top:2px;line-height:1.3}
+.dayadd{all:unset;cursor:pointer;margin-left:auto;font-size:12px;font-weight:600;color:var(--accent);padding:2px 8px;border-radius:5px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent)}
+.dayadd:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.dayadd:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.daycard .list{display:flex;flex-direction:column;gap:6px;padding:8px}
+.daycard .none{color:var(--muted);font-size:13px;padding:4px 2px}
+.field .ppl label{display:flex;gap:6px;align-items:center;font-size:14px;font-weight:500;color:var(--ink);letter-spacing:0;cursor:pointer}
+.ppl input{accent-color:var(--accent);width:16px;height:16px;margin:0}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
 @media (max-width:1100px){
   .board-scroll{display:none}
   .cards{display:flex}
@@ -195,6 +229,9 @@ dialog{max-height:calc(100dvh - 32px)}
   <span class="ab-btns">
     <button class="abtn" id="discardBtn" type="button" disabled>Discard</button>
     <button class="abtn primary" id="saveBtn" type="button" disabled>Save</button>
+    <button class="abtn" id="vaultBtn" type="button" title="Set the password that lets admins sign in on any device without the GitHub token">Login password</button>
+    <button class="abtn" id="pplBtn" type="button" title="Add, rename or remove the people on the calendar">People</button>
+    <button class="abtn" id="conBtn" type="button" title="Partner contact book: pick a name in a meeting and the rest fills in">Contacts</button>
     <button class="abtn" id="pptBtn" type="button" title="Download the booked schedule and partner contacts as PowerPoint slides">Export PPT</button>
     <button class="abtn" id="logoutBtn" type="button" title="Exit and forget the token on this browser">Lock</button>
     <button class="abtn" id="exitBtn" type="button" title="Back to the partner view">Exit</button>
@@ -204,9 +241,13 @@ dialog{max-height:calc(100dvh - 32px)}
   <div class="admincorner">
     <button class="adminlink" id="adminToggle" type="button" aria-expanded="false" aria-controls="adminBox">Admin</button>
     <div class="popover" id="adminBox" hidden>
-      <input id="tokenInput" type="password" autocomplete="off" placeholder="GitHub token" aria-label="GitHub token">
-      <input id="passInput" type="password" autocomplete="off" placeholder="Admin passphrase" aria-label="Admin passphrase">
+      <input id="pwInput" type="password" autocomplete="current-password" placeholder="Admin password" aria-label="Admin password">
+      <div id="tokenFields" class="tokenfields" hidden>
+        <input id="tokenInput" type="password" autocomplete="off" placeholder="GitHub token" aria-label="GitHub token">
+        <input id="passInput" type="password" autocomplete="off" placeholder="Admin passphrase" aria-label="Admin passphrase">
+      </div>
       <button class="btn" id="loginBtn" type="button">Unlock</button>
+      <button class="adminlink" id="tokenToggle" type="button">Use GitHub token instead</button>
       <p class="msg" id="loginMsg"></p>
     </div>
   </div>
@@ -218,6 +259,10 @@ dialog{max-height:calc(100dvh - 32px)}
     <div class="totals" id="totals"></div>
   </header>
 
+  <div class="viewbar">
+    <label for="who">Whose schedule</label>
+    <select id="who"><option value="">Everyone</option></select>
+  </div>
   <div class="legend">
     <span><i class="lg-open"></i>Open</span>
     <span><i class="lg-booked"></i>Booked</span>
@@ -238,33 +283,89 @@ dialog{max-height:calc(100dvh - 32px)}
     <div class="field">
       <label for="fStatus">Status</label>
       <select id="fStatus">
-        <option value="open">Open</option>
+        <option value="open">Free (remove this meeting)</option>
         <option value="booked">Booked</option>
         <option value="hold">Tentatively held</option>
         <option value="busy">Unavailable</option>
       </select>
     </div>
+    <div class="field" role="group" aria-labelledby="pplLbl">
+      <span class="lbl" id="pplLbl">LG attendees (click to add)</span>
+      <div class="ppl" id="pplList"></div>
+    </div>
     <div class="grid2">
       <div class="field"><label for="fStart">Starts</label><select id="fStart"></select></div>
       <div class="field"><label for="fEnd">Ends</label><select id="fEnd"></select></div>
     </div>
+    <div class="field"><label for="fPick">Saved contact</label><select id="fPick"><option value="">Pick a saved contact to fill in the details…</option></select></div>
     <div class="field"><label for="fCo">Company</label><input id="fCo" type="text" autocomplete="off" list="coList" placeholder="Type or pick a saved partner"><datalist id="coList"></datalist></div>
-    <div class="field"><label for="fName">Point of contact</label><input id="fName" type="text" autocomplete="off"></div>
+    <div class="field"><label for="fName">Point of contact <span class="req" aria-hidden="true">*</span></label><input id="fName" type="text" autocomplete="off" list="conList" placeholder="Type or pick a saved contact"><datalist id="conList"></datalist></div>
     <div class="grid2">
-      <div class="field"><label for="fEmail">Email</label><input id="fEmail" type="email" autocomplete="off"></div>
-      <div class="field"><label for="fPhone">Phone</label><input id="fPhone" type="tel" autocomplete="off"></div>
+      <div class="field"><label for="fEmail">Email <span class="req" aria-hidden="true">*</span></label><input id="fEmail" type="email" autocomplete="off"></div>
+      <div class="field"><label for="fPhone">Phone <span class="req" aria-hidden="true">*</span></label><input id="fPhone" type="tel" autocomplete="off"></div>
     </div>
     <div class="field" role="group" aria-labelledby="attLbl">
       <span class="lbl" id="attLbl">Additional attendees</span>
       <div class="attlist" id="attList"></div>
       <button class="btn ghost small" type="button" id="attAdd">+ Add attendee</button>
     </div>
-    <div class="field"><label for="fAddr">Location / address</label><input id="fAddr" type="text" autocomplete="off" placeholder="Street, city, or meeting room / video link"></div>
+    <div class="field"><label for="fAddr">Location / address <span class="req" aria-hidden="true">*</span></label><input id="fAddr" type="text" autocomplete="off" placeholder="Street, city, or meeting room / video link"></div>
     <div class="field"><label for="fNote">Note</label><textarea id="fNote"></textarea></div>
+    <p class="reqnote"><span class="req">*</span> Required for Booked and Tentatively held: point of contact, email or phone (at least one), and location.</p>
     <p class="dlg-msg" id="dlgMsg" hidden></p>
     <div class="dlg-btns">
       <button class="btn ghost" type="button" id="dlgCancel">Cancel</button>
       <button class="btn" type="submit" id="dlgApply">Apply</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="conDlg" class="wide">
+  <form id="conForm" method="dialog">
+    <h3>Contacts</h3>
+    <p class="when">Partner contact book, stored encrypted like the meeting details. Picking a name as Point of contact fills in company, email, phone and location. Contacts used in meetings are added here automatically.</p>
+    <input id="conSearch" type="search" placeholder="Search name, company, email…" aria-label="Search contacts" autocomplete="off">
+    <div class="crow head" aria-hidden="true"><span>Name</span><span>Company</span><span>Email</span><span>Phone</span><span>Location</span><span></span></div>
+    <div class="crows" id="conRows"></div>
+    <button class="btn ghost small" type="button" id="conAdd">+ Add contact</button>
+    <details class="cimport">
+      <summary>Paste from Excel</summary>
+      <textarea id="conPaste" rows="4" placeholder="One contact per line: Name, Company, Email, Phone, Location (tabs from Excel or commas)"></textarea>
+      <button class="btn ghost small" type="button" id="conImport">Add pasted rows</button>
+    </details>
+    <p class="dlg-msg" id="conMsg" hidden></p>
+    <div class="dlg-btns">
+      <button class="btn ghost" type="button" id="conCancel">Cancel</button>
+      <button class="btn" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="vaultDlg">
+  <form id="vaultForm" method="dialog">
+    <h3>Admin login password</h3>
+    <p class="when">Anyone who knows this password can open admin on any device: it unlocks this browser's GitHub token and passphrase, stored encrypted in the calendar data. Use a password only the team knows.</p>
+    <div class="field"><label for="vPw">New password</label><input id="vPw" type="password" autocomplete="new-password"></div>
+    <div class="field"><label for="vPw2">Repeat it</label><input id="vPw2" type="password" autocomplete="new-password"></div>
+    <p class="dlg-msg" id="vaultMsg" hidden></p>
+    <div class="dlg-btns">
+      <button class="btn ghost" type="button" id="vaultOff">Turn off</button>
+      <button class="btn ghost" type="button" id="vaultCancel">Cancel</button>
+      <button class="btn" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="pplDlg">
+  <form id="pplForm" method="dialog">
+    <h3>People</h3>
+    <p class="when">Everyone with meetings at CES. Names are shown on the public page so anyone can pick whose schedule to see.</p>
+    <div class="attlist" id="pplRows"></div>
+    <button class="btn ghost small" type="button" id="pplAdd">+ Add person</button>
+    <p class="dlg-msg" id="pplMsg" hidden></p>
+    <div class="dlg-btns">
+      <button class="btn ghost" type="button" id="pplCancel">Cancel</button>
+      <button class="btn" type="submit">Save</button>
     </div>
   </form>
 </dialog>
@@ -285,8 +386,12 @@ dialog{max-height:calc(100dvh - 32px)}
 
 <!--
   Layout config. Bookings live in slots.json (edited from the #admin view).
-  slots.json: "slots" maps "<track>|YYYY-MM-DDTHH:MM" (one key per "step"-minute slot) to "booked" | "hold" | "busy" (open slots are absent).
+  slots.json: "people" lists [{id,name}] (one calendar column per person, names are public).
+  "slots" maps "<person id>|YYYY-MM-DDTHH:MM" (one key per "step"-minute slot) to "booked" | "hold" | "busy" (open slots are absent).
   "details" holds partner company/contact info, AES-GCM encrypted with the admin passphrase.
+  details[k].mid ties together the slots of one meeting, across every person attending it.
+  "contacts" is the partner contact book [{id,name,company,email,phone,address}], encrypted the same way.
+  "vault" holds {token, passphrase} encrypted with the admin login password (PBKDF2, 600k rounds), so admins can sign in with the password alone.
 -->
 <script id="config" type="application/json">
 {
@@ -294,13 +399,9 @@ dialog{max-height:calc(100dvh - 32px)}
   "branch": "main",
   "file": "slots.json",
   "tz": "PST (UTC−8)",
-  "tracks": [
-    {"id": "qa", "name": "SW QA"},
-    {"id": "dev", "name": "App Dev"}
-  ],
   "days": ["2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08", "2027-01-09"],
-  "startHour": 9,
-  "endHour": 17,
+  "startHour": 7,
+  "endHour": 18,
   "step": 30
 }
 </script>
@@ -313,7 +414,24 @@ dialog{max-height:calc(100dvh - 32px)}
   var DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   var LABEL = {open:'Open', booked:'Booked', hold:'Held', busy:'Unavailable'};
-  var TRACK = {}; C.tracks.forEach(function(t){TRACK[t.id]=t.name});
+  // People are the calendar's columns (one per person per day). "who" narrows the view to one person (?who=<id>).
+  var ALL = '*';   // the merged "Everyone" column
+  var contacts = [];   // partner contact book (admin only, decrypted)
+  var vault = null;    // login-password vault as stored (encrypted)
+  var people = [], who = new URLSearchParams(location.search).get('who')||'';
+  var TRACK = {}, VT = [], NT = 0, ONE = false;   // VT = people shown now; ONE = a single person's view
+  function syncPeople(){
+    TRACK={}; people.forEach(function(p){ TRACK[p.id]=p.name; });
+    if(who && remote && !TRACK[who]) who='';
+    // Public "Everyone" is one merged column per day (ALL); admin keeps a column per person so each can be edited.
+    VT=people.filter(function(p){ return !who || p.id===who; });   // people in scope (PPT export, totals)
+    TRACK[ALL]='Everyone'; NT=VT.length; ONE=!!who && NT===1;
+    var sel=$('who'); sel.textContent='';
+    var o=document.createElement('option'); o.value=''; o.textContent='Everyone'; sel.appendChild(o);
+    people.forEach(function(p){ var x=document.createElement('option'); x.value=p.id; x.textContent=p.name; sel.appendChild(x); });
+    sel.value=who;
+  }
+  function newId(prefix){ return prefix+Math.random().toString(36).slice(2,9); }
   var $ = function(id){return document.getElementById(id)};
   function pad(n){return (n<10?'0':'')+n}
   function parts(iso){var p=iso.split('-').map(Number);var d=new Date(Date.UTC(p[0],p[1]-1,p[2]));return {dow:DOW[d.getUTCDay()],mon:MON[p[1]-1],day:p[2]}}
@@ -332,17 +450,36 @@ dialog{max-height:calc(100dvh - 32px)}
     });
     return r;
   }
-  function state(k){return slots[k]||'open'}
+  // Merged column: a slot is taken when anyone has an entry; it shows the strongest status (booked > hold > busy).
+  var RANK = {booked:3, hold:2, busy:1};
+  function whoAt(d,m){
+    return people.filter(function(p){ return slots[key(p.id,d,m)]; }).map(function(p){ return {name:p.name, st:slots[key(p.id,d,m)]}; });
+  }
+  function state(k){
+    if(k.split('|')[0]!==ALL) return slots[k]||'open';
+    var d=k.split('|')[1].slice(0,10), top='open';
+    whoAt(d,keyMin(k)).forEach(function(x){ if(top==='open' || RANK[x.st]>RANK[top]) top=x.st; });
+    return top;
+  }
   var hours=[];for(var h=C.startHour*60;h<C.endHour*60;h+=STEP)hours.push(h);  // slot start times in minutes
   function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
   function openCount(t,d){return hours.filter(function(h){return state(key(t,d,h))==='open'}).length}
   // Fields a Booked slot should have; empty ones are flagged red in the editor and the table.
-  var REQ = ['company','name','email','phone','address'];
-  var REQ_LABEL = {company:'Company', name:'Contact', email:'Email', phone:'Phone', address:'Location'};
-  var REQ_INPUT = {company:'fCo', name:'fName', email:'fEmail', phone:'fPhone', address:'fAddr'};
-  function missingOf(info){ return REQ.filter(function(f){ return !(info[f]||'').trim(); }); }
+  // Booked / held entries MUST have a point of contact, an email or phone, and a location (Apply is refused without them).
+  // An empty company only gets a warning (Booked only); a second Apply saves anyway.
+  var REQ_LABEL = {company:'Company', name:'Point of contact', contact:'Email or phone', address:'Location'};
+  var REQ_INPUT = {company:['fCo'], name:['fName'], contact:['fEmail','fPhone'], address:['fAddr']};
+  function blank(v){ return !(v||'').trim(); }
+  function isMeeting(st){ return st==='booked' || st==='hold'; }
+  function mustOf(info,st){
+    if(!isMeeting(st)) return [];
+    var m=[]; if(blank(info.name)) m.push('name'); if(blank(info.email)&&blank(info.phone)) m.push('contact'); if(blank(info.address)) m.push('address');
+    return m;
+  }
+  function softOf(info,st){ return st==='booked' && blank(info.company) ? ['company'] : []; }
+  function missingOf(info,st){ return softOf(info,st).concat(mustOf(info,st)); }
   function sorted(o){var r={};Object.keys(o).sort().forEach(function(k){r[k]=o[k]});return r}
-  function snap(){return JSON.stringify({s:sorted(slots),d:sorted(details)})}
+  function snap(){return JSON.stringify({s:sorted(slots),d:sorted(details),p:people,c:contacts,v:vault})}
   function savedOf(k){try{var o=JSON.parse(savedSnap);return JSON.stringify([o.s[k]||'open',o.d[k]||null])}catch(e){return ''}}
   function store(k,v){try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v);}catch(e){return null}}
   function whenText(k){var t=k.split('|')[0], r=k.split('|')[1], d=r.slice(0,10), m=keyMin(k), p=parts(d);
@@ -351,9 +488,22 @@ dialog{max-height:calc(100dvh - 32px)}
   // ---- crypto (AES-GCM, key from passphrase via PBKDF2) ----
   function toB64(u8){var s='';for(var i=0;i<u8.length;i++)s+=String.fromCharCode(u8[i]);return btoa(s)}
   function fromB64(b){var s=atob(b),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
-  async function deriveKey(passphrase,salt){
+  async function deriveKey(passphrase,salt,rounds){
     var base=await crypto.subtle.importKey('raw',new TextEncoder().encode(passphrase),'PBKDF2',false,['deriveKey']);
-    return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:200000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+    return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:rounds||200000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  }
+  // Login-password vault: the GitHub token + passphrase, sealed with a slower key so password guessing is expensive.
+  var VAULT_ROUNDS=600000;
+  async function sealVault(pw){
+    var salt=crypto.getRandomValues(new Uint8Array(16)), iv=crypto.getRandomValues(new Uint8Array(12));
+    var k=await deriveKey(pw,salt,VAULT_ROUNDS);
+    var ct=await crypto.subtle.encrypt({name:'AES-GCM',iv:iv},k,new TextEncoder().encode(JSON.stringify({token:token,pass:pass})));
+    return {v:1,rounds:VAULT_ROUNDS,salt:toB64(salt),iv:toB64(iv),ct:toB64(new Uint8Array(ct))};
+  }
+  async function openVault(v,pw){
+    var k=await deriveKey(pw,fromB64(v.salt),v.rounds||VAULT_ROUNDS);
+    var pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:fromB64(v.iv)},k,fromB64(v.ct));
+    return JSON.parse(new TextDecoder().decode(pt));
   }
   async function decryptDetails(blob,passphrase){
     if(!blob) return {};
@@ -375,7 +525,7 @@ dialog{max-height:calc(100dvh - 32px)}
   function segments(t,d){
     var out=[], cur=null;
     hours.forEach(function(m){
-      var k=key(t,d,m), st=state(k), sig=st==='open'?null:(admin?st+'|'+JSON.stringify(details[k]||null):st);
+      var k=key(t,d,m), st=state(k), sig=st==='open'?null:(t===ALL?st+'|'+JSON.stringify(whoAt(d,m)):admin?st+'|'+JSON.stringify(details[k]||null):st);
       if(cur && sig && cur.sig===sig){ cur.e=m+STEP; cur.keys.push(k); return; }
       cur={sig:sig,s:m,e:m+STEP,st:st,keys:[k]}; out.push(cur);
     });
@@ -383,42 +533,81 @@ dialog{max-height:calc(100dvh - 32px)}
   }
   function inPick(t,d,m){ return !!picked && picked.t===t && picked.d===d && m>=picked.s && m<picked.e; }
   function hrs(min){ var h=min/60; return (h%1?h.toFixed(1):String(h))+'h'; }
-  function slotBtn(t,d,g,suffix){
-    var k=g.keys[0], st=g.st, info=admin?details[k]:null, sel=inPick(t,d,g.s);
-    var changed=admin && g.keys.some(function(x){ return savedOf(x)!==JSON.stringify([state(x),details[x]||null]); });
-    var miss=(admin && st==='booked')? missingOf(info||{}) : [];
-    var b=el('button','slot '+st+(sel?' picked':'')+(changed?' changed':'')+(miss.length&&!changed?' incomplete':''));
-    b.type='button'; b.id='slot-'+k.replace('|','-')+suffix;
-    b.dataset.t=t; b.dataset.d=d; b.dataset.s=g.s; b.dataset.e=g.e;
-    var range=fmt(g.s)+'–'+fmt(g.e);
+  // One calendar: entries are stored per LG attendee (slot keys "<person>|<time>"), and shown as meetings.
+  // A meeting = the same entry on every attendee's slots (same details.mid for admin; same status and time for the public view).
+  function runsOf(pid,d){
+    var out=[], cur=null;
+    hours.forEach(function(m){
+      var k=key(pid,d,m), st=slots[k];
+      if(!st){ cur=null; return; }
+      var info=admin?(details[k]||null):null;
+      var sig=admin?(info&&info.mid?'m:'+info.mid:st+'|'+JSON.stringify(info)):st;
+      if(cur && cur.sig===sig && cur.e===m){ cur.e=m+STEP; cur.keys.push(k); return; }
+      cur={sig:sig,s:m,e:m+STEP,st:st,info:info,keys:[k]}; out.push(cur);
+    });
+    return out;
+  }
+  // Meetings of one day (only those with "who", when one person is picked), each placed in a lane so overlapping ones sit side by side.
+  function meetingsOn(d){
+    var map={}, list=[];
+    people.forEach(function(p){
+      runsOf(p.id,d).forEach(function(r){
+        var id=r.sig+'|'+r.s+'|'+r.e, mt=map[id];
+        if(!mt){ mt=map[id]={d:d,s:r.s,e:r.e,st:r.st,info:r.info,people:[],keys:[]}; list.push(mt); }
+        mt.people.push(p.id); mt.keys=mt.keys.concat(r.keys);
+      });
+    });
+    if(who) list=list.filter(function(mt){ return mt.people.indexOf(who)>=0; });
+    list.sort(function(a,b){ return a.s-b.s || b.e-a.e; });
+    var laneEnd=[];
+    list.forEach(function(mt){ var l=0; while(l<laneEnd.length && laneEnd[l]>mt.s) l++; mt.lane=l; laneEnd[l]=mt.e; });
+    return {list:list, lanes:Math.max(1,laneEnd.length)};
+  }
+  var laneBusy={};   // "day|lane" -> [[s,e],...] from the last render, for the public time picker
+  function names(ids){ return ids.map(function(id){ return TRACK[id]; }).filter(Boolean).join(', '); }
+  function meetBtn(mt,suffix){
+    var info=mt.info||{}, st=mt.st;
+    var changed=admin && mt.keys.some(function(x){ return savedOf(x)!==JSON.stringify([state(x),details[x]||null]); });
+    var miss=admin? missingOf(info,st) : [];
+    var b=el('button','slot '+st+(changed?' changed':'')+(miss.length&&!changed?' incomplete':''));
+    b.type='button'; b.id='mt-'+mt.d+'-'+mt.s+'-'+mt.lane+suffix;
+    var range=fmt(mt.s)+'–'+fmt(mt.e);
     if(!admin){
-      // partner view: open slots show just their start time; taken time is one quiet block
-      if(st==='open') b.appendChild(el('span','t',(sel?'✓ ':'')+fmt(g.s)));
-      else { b.appendChild(el('span','s',LABEL[st])); if(g.e-g.s>STEP) b.appendChild(el('span','t',range)); }
+      b.appendChild(el('span','s',LABEL[st])); if(mt.e-mt.s>STEP) b.appendChild(el('span','t',range));
     } else {
-      b.appendChild(el('span','t',range));
-      b.appendChild(el('span','s',LABEL[st]));
-      if(info){
-        if(info.company) b.appendChild(el('span','co',info.company));
-        var who=[info.name,info.email,info.phone,info.address?'📍 '+info.address:''].filter(Boolean);
-        who.forEach(function(x){b.appendChild(el('span','pp',x))});
-        if(info.attendees&&info.attendees.length) b.appendChild(el('span','pp','+ '+info.attendees.map(function(a){return a.name||a.email}).join(', ')));
-        if(info.note) b.appendChild(el('span','pp',info.note));
-      }
-      if(miss.length) b.appendChild(el('span','miss','Missing: '+miss.map(function(f){return REQ_LABEL[f]}).join(', ')));
+      b.appendChild(el('span','t',range)); b.appendChild(el('span','s',LABEL[st]));
+      if(info.company) b.appendChild(el('span','co',info.company));
+      [info.name,info.email,info.phone,info.address?'📍 '+info.address:''].filter(Boolean).forEach(function(x){ b.appendChild(el('span','pp',x)); });
+      if(info.attendees&&info.attendees.length) b.appendChild(el('span','pp','+ '+info.attendees.map(function(a){return a.name||a.email}).join(', ')));
+      if(info.note) b.appendChild(el('span','pp',info.note));
     }
-    var p=parts(d);
-    b.setAttribute('aria-label',TRACK[t]+', '+p.dow+' '+p.mon+' '+p.day+', '+fmt(g.s)+' to '+fmt(g.e)+', '+(sel?'selected':LABEL[st])+(info&&info.company?', '+info.company:''));
-    if(!admin && st!=='open'){b.disabled=true;return b;}
-    b.addEventListener('pointerdown',startDrag);
-    b.addEventListener('click',function(){ if(Date.now()-lastPointer<400) return; activate(t,d,g.s,g.e); });
+    var lg=names(mt.people); if(lg) b.appendChild(el('span','lg','LG: '+lg));
+    if(miss.length) b.appendChild(el('span','miss','Missing: '+miss.map(function(f){return REQ_LABEL[f]}).join(', ')));
+    var p=parts(mt.d);
+    b.setAttribute('aria-label',p.dow+' '+p.mon+' '+p.day+', '+range+', '+LABEL[st]+(admin&&info.company?', '+info.company:'')+(lg?', LG: '+lg:''));
+    if(!admin){ b.disabled=true; return b; }
+    b.addEventListener('click',function(){ openEditor(mt.d,mt.s,mt.e,mt); });
     return b;
   }
+  // A free half-hour in one lane: partners click or drag to pick a window; admins click or drag to add a meeting.
+  function openBtn(d,lane,m){
+    var t='L'+lane, sel=inPick(t,d,m);
+    var b=el('button','slot open'+(sel?' picked':''));
+    b.type='button'; b.id='slot-'+t+'-'+d+'T'+fmt(m);
+    b.dataset.t=t; b.dataset.d=d; b.dataset.s=m; b.dataset.e=m+STEP;
+    b.appendChild(el('span','t',(sel?'✓ ':'')+fmt(m)));
+    var p=parts(d);
+    b.setAttribute('aria-label',p.dow+' '+p.mon+' '+p.day+', '+fmt(m)+' to '+fmt(m+STEP)+', '+(sel?'selected':admin?'free, add a meeting':'open'));
+    b.addEventListener('pointerdown',startDrag);
+    b.addEventListener('click',function(){ if(Date.now()-lastPointer<400) return; activate(t,d,m,m+STEP); });
+    return b;
+  }
+  function newMeetingAt(d){ var s0=Math.max(hours[0],Math.min(9*60,hours[hours.length-1])); openEditor(d,s0,s0+60>C.endHour*60?s0+STEP:s0+60,null); }
 
   // ---- click / drag to choose a time range ----
   // Press on a slot and drag up or down the same column; releasing opens the editor (admin) or picks the window (partners).
   var drag=null, lastPointer=0;
-  function rangeOk(t,d,s,e){ if(admin) return true; for(var m=s;m<e;m+=STEP){ if(state(key(t,d,m))!=='open') return false; } return true; }
+  function rangeOk(t,d,s,e){ if(admin) return true; return !(laneBusy[d+'|'+t]||[]).some(function(r){ return r[0]<e && r[1]>s; }); }
   function startDrag(ev){
     if(ev.button!==0 || ev.pointerType==='touch') return;   // touch keeps normal scrolling; a tap is a click
     var b=ev.currentTarget;
@@ -448,12 +637,12 @@ dialog{max-height:calc(100dvh - 32px)}
   });
   document.addEventListener('pointercancel',function(){ drag=null; paintSel(); document.body.classList.remove('dragging'); });
   function activate(t,d,s,e){
-    if(admin){ openEditor(t,d,s,e); return; }
+    if(admin){ openEditor(d,s,e,null); return; }
     if(!rangeOk(t,d,s,e)){ $('pickText').textContent='That range includes time that is already taken. Pick only open slots.'; return; }
     var same=picked && picked.t===t && picked.d===d && picked.s===s && picked.e===e;
     picked=same?null:{t:t,d:d,s:s,e:e};
     render();
-    var id='slot-'+key(t,d,s).replace('|','-'), again=window.matchMedia('(max-width:1100px)').matches?$(id+'-m'):$(id);
+    var again=$('slot-'+t+'-'+d+'T'+fmt(s));
     if(again) again.focus();
   }
   function dayHead(d,extra){
@@ -463,55 +652,70 @@ dialog{max-height:calc(100dvh - 32px)}
   }
   function trackHead(t,d,extra){
     var e=el('div','trackhead'+(extra||''));
-    e.appendChild(el('span','tk '+t,TRACK[t]));
+    if(NT>1) e.appendChild(el('span','tk '+t,TRACK[t]));
     e.appendChild(el('span','cnt',hrs(openCount(t,d)*STEP)+' open'));
     return e;
   }
   function place(e,row,col){ e.style.gridRow=row; e.style.gridColumn=col; return e; }
+  $('who').addEventListener('change',function(){
+    who=this.value; picked=null; syncPeople();
+    var u=new URL(location.href); if(who) u.searchParams.set('who',who); else u.searchParams.delete('who');
+    history.replaceState(null,'',u); render();
+  });
   function render(){
     document.body.classList.toggle('admin',admin);
-    var board=$('board'); board.textContent='';
-    board.style.gridTemplateColumns='56px repeat('+(C.days.length*C.tracks.length)+',minmax('+(admin?110:72)+'px,1fr))';
+    var board=$('board'), cards=$('cards'), totals=$('totals');
+    board.textContent=''; cards.textContent=''; totals.textContent=''; laneBusy={};
+    var days=C.days.map(function(d){ return {d:d,M:meetingsOn(d)}; });
+    var col=2, cols=['56px'];
+    days.forEach(function(x){
+      x.c0=col; col+=x.M.lanes;
+      var w=Math.max(admin?120:72, Math.round((admin?170:110)/x.M.lanes));
+      cols.push('repeat('+x.M.lanes+',minmax('+w+'px,1fr))');
+    });
+    board.style.gridTemplateColumns=cols.join(' ');
     board.style.gridTemplateRows='auto auto repeat('+hours.length+', minmax('+(admin?34:28)+'px, auto))';
     board.appendChild(place(el('div','corner r1'),'1 / span 2','1'));
-    C.days.forEach(function(d,di){ board.appendChild(place(dayHead(d,' r1 first'),'1',(2+di*2)+' / span 2')); });
-    C.days.forEach(function(d,di){ C.tracks.forEach(function(t,i){ board.appendChild(place(trackHead(t.id,d,i===0?' first':' second'),'2',String(2+di*2+i))); }); });
+    days.forEach(function(x){
+      var span=x.c0+' / span '+x.M.lanes, h=dayHead(x.d,' r1 first');
+      if(admin){ var add=el('button','dayadd','+ New'); add.type='button'; add.setAttribute('aria-label','New meeting on '+parts(x.d).mon+' '+parts(x.d).day); add.addEventListener('click',function(){ newMeetingAt(x.d); }); h.appendChild(add); }
+      board.appendChild(place(h,'1',span));
+      var n=x.M.list.length, th=el('div','trackhead first'); th.appendChild(el('span','cnt',n?n+' meeting'+(n>1?'s':''):'No meetings'));
+      board.appendChild(place(th,'2',span));
+    });
     hours.forEach(function(h,hi){
       var half=h%60?' half':'';
       board.appendChild(place(el('div','tcol'+half,(half&&!admin)?'':fmt(h)),String(3+hi),'1'));
     });
-    C.days.forEach(function(d,di){
-      C.tracks.forEach(function(t,i){
-        segments(t.id,d).forEach(function(g){
-          var row=3+(g.s-hours[0])/STEP, span=(g.e-g.s)/STEP;
-          var c=el('div','cell'+(g.s%60?' half':'')+(i===0?' first':' second'));
-          c.appendChild(slotBtn(t.id,d,g,''));
-          board.appendChild(place(c,row+(span>1?' / span '+span:''),String(2+di*2+i)));
+    days.forEach(function(x){
+      for(var l=0;l<x.M.lanes;l++){
+        var mine=x.M.list.filter(function(mt){ return mt.lane===l; });
+        laneBusy[x.d+'|L'+l]=mine.map(function(mt){ return [mt.s,mt.e]; });
+        var edge=l===0?' first':' second';
+        mine.forEach(function(mt){
+          var c=el('div','cell'+(mt.s%60?' half':'')+edge); c.appendChild(meetBtn(mt,''));
+          board.appendChild(place(c,(3+(mt.s-hours[0])/STEP)+' / span '+((mt.e-mt.s)/STEP),String(x.c0+l)));
         });
-      });
-    });
-    var cards=$('cards'); cards.textContent='';
-    C.days.forEach(function(d){
-      var card=el('div','daycard'); card.appendChild(dayHead(d));
-      var cols=el('div','cols');
-      C.tracks.forEach(function(t){
-        var col=el('div','col'); col.appendChild(trackHead(t.id,d));
-        segments(t.id,d).forEach(function(g){
-          var b=slotBtn(t.id,d,g,'-m'), n=(g.e-g.s)/STEP;
-          if(n>1) b.style.minHeight=(n*34+(n-1)*6)+'px';
-          col.appendChild(b);
+        hours.forEach(function(m){
+          if(mine.some(function(mt){ return mt.s<=m && mt.e>m; })) return;
+          var c=el('div','cell'+(m%60?' half':'')+edge); c.appendChild(openBtn(x.d,l,m));
+          board.appendChild(place(c,String(3+(m-hours[0])/STEP),String(x.c0+l)));
         });
-        cols.appendChild(col);
-      });
-      card.appendChild(cols); cards.appendChild(card);
+      }
+      // phone: one card per day listing its meetings
+      var card=el('div','daycard'), hd=dayHead(x.d), list=el('div','list');
+      if(admin){ var add=el('button','dayadd','+ New'); add.type='button'; add.addEventListener('click',function(){ newMeetingAt(x.d); }); hd.appendChild(add); }
+      card.appendChild(hd);
+      x.M.list.forEach(function(mt){ list.appendChild(meetBtn(mt,'-m')); });
+      if(!x.M.list.length) list.appendChild(el('div','none',admin?'No meetings yet.':'No meetings.'));
+      card.appendChild(list); cards.appendChild(card);
     });
-    var totals=$('totals'); totals.textContent='';
-    C.tracks.forEach(function(t){
-      var n=0; C.days.forEach(function(d){n+=openCount(t.id,d)});
+    if(ONE) VT.forEach(function(t){
+      var n=0; C.days.forEach(function(d){ n+=meetingsOn(d).list.length; });
       var box=el('div','total');
-      box.appendChild(el('span','tk '+t.id,t.name));
-      box.appendChild(el('b',null,hrs(n*STEP)));
-      box.appendChild(el('span',null,'open of '+hrs(C.days.length*hours.length*STEP)));
+      box.appendChild(el('span','tk',t.name));
+      box.appendChild(el('b',null,String(n)));
+      box.appendChild(el('span',null,'meeting'+(n===1?'':'s')+' at CES'));
       totals.appendChild(box);
     });
     $('tz').textContent=C.tz;
@@ -519,7 +723,7 @@ dialog{max-height:calc(100dvh - 32px)}
     var pt=$('pickText');
     if(picked){
       var pp=parts(picked.d); pt.textContent='Your pick: ';
-      pt.appendChild(el('span','pick',TRACK[picked.t]+' · '+pp.dow+' '+pp.mon+' '+pp.day+', '+fmt(picked.s)+'–'+fmt(picked.e)+' '+C.tz));
+      pt.appendChild(el('span','pick',pp.dow+' '+pp.mon+' '+pp.day+', '+fmt(picked.s)+'–'+fmt(picked.e)+' '+C.tz));
     }
     else pt.textContent=admin?'Admin view. Click a block to edit it, or drag across slots to book a time range. Partners see Booked slots without any company or contact details.'
                              :'No time selected yet. Click an open slot, or drag down a column to choose a longer window.';
@@ -541,7 +745,7 @@ dialog{max-height:calc(100dvh - 32px)}
       if(!r.ok) throw new Error('api '+r.status);
       var j=await r.json(); sha=j.sha; return JSON.parse(b64text(j.content));
     }catch(e){
-      var r2=await fetch(C.file+'?t='+Date.now(),{cache:'no-store'});
+      var r2=await fetch(C.file.split('/').pop()+'?t='+Date.now(),{cache:'no-store'});
       if(!r2.ok) throw new Error('pages '+r2.status);
       return r2.json();
     }
@@ -551,7 +755,11 @@ dialog{max-height:calc(100dvh - 32px)}
     try{
       remote=await fetchRemote();
       slots=migrate(remote.slots||{});
+      people=(remote.people||[]).map(function(p){ return {id:p.id,name:p.name}; }); syncPeople();
       details=(admin&&pass)? migrate(await decryptDetails(remote.details,pass)) : {};
+      var cs=(admin&&pass&&remote.contacts)? await decryptDetails(remote.contacts,pass) : [];
+      contacts=Array.isArray(cs)?cs:[];
+      vault=remote.vault||null;
       savedSnap=snap();
       if(admin && restoreDraft()) msg('Restored edits from this browser that were not saved yet. Press Save bookings to store them.',true);
       status.textContent=''; status.className='status';
@@ -576,11 +784,13 @@ dialog{max-height:calc(100dvh - 32px)}
       if(!(j.permissions&&j.permissions.push)) throw new Error('nopush');
       token=t;
       var data=await fetchRemote();
-      try{ await decryptDetails(data.details,p); }catch(e){ throw new Error('pass'); }
+      try{ await decryptDetails(data.details||data.contacts,p); }catch(e){ throw new Error('pass'); }
       pass=p; admin=true; picked=null;
       store('ces27-admin-token',t); store('ces27-admin-pass',p);
       closePopover(); $('adminToggle').hidden=true;
-      msg(data.details?'Click a block to edit, or drag across slots to set a time range. Apply saves to GitHub.':'Unlocked. This passphrase will encrypt partner details from now on. Keep it safe: without it the details cannot be recovered.');
+      msg(!data.details?'Unlocked. This passphrase will encrypt partner details from now on. Keep it safe: without it the details cannot be recovered.'
+          :!data.vault?'Unlocked. Press Login password to let admins sign in with a password instead of the GitHub token.'
+          :'Click a block to edit, or drag across slots to set a time range. Apply saves to GitHub.');
       await load();
     }catch(e){
       token=null; store('ces27-admin-token',null); store('ces27-admin-pass',null);
@@ -591,20 +801,41 @@ dialog{max-height:calc(100dvh - 32px)}
       $('adminBox').hidden=false; $('adminToggle').setAttribute('aria-expanded','true');
     }
   }
+  // Sign in with the admin password: it opens the vault in the public data, which holds the GitHub token and passphrase.
+  async function unlockWithPassword(pw){
+    msg('Checking…');
+    var data;
+    try{ data=await fetchRemote(); }catch(e){ msg('Could not reach the calendar data. Check your connection and try again.',true); return; }
+    if(!data.vault){ msg('No admin password has been set yet. Sign in once with the GitHub token, then press Login password.',true); return; }
+    var got;
+    try{ got=await openVault(data.vault,pw); }catch(e){ msg('That password is not right.',true); $('pwInput').select(); return; }
+    await unlock(got.token,got.pass);
+  }
   $('loginBtn').addEventListener('click',function(){
+    if($('tokenFields').hidden){
+      var pw=$('pwInput').value;
+      if(!pw){ msg('Enter the admin password.',true); $('pwInput').focus(); return; }
+      unlockWithPassword(pw); return;
+    }
     var t=$('tokenInput').value.trim(), p=$('passInput').value;
     if(!t||!p){ msg('Enter both the GitHub token and the admin passphrase.',true); return; }
     unlock(t,p);
   });
-  ['tokenInput','passInput'].forEach(function(id){ $(id).addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); $('loginBtn').click(); } }); });
+  $('tokenToggle').addEventListener('click',function(){
+    var show=$('tokenFields').hidden;
+    $('tokenFields').hidden=!show; $('pwInput').hidden=show;
+    $('tokenToggle').textContent=show?'Use the admin password instead':'Use GitHub token instead';
+    msg(''); (show?$('tokenInput'):$('pwInput')).focus();
+  });
+  ['pwInput','tokenInput','passInput'].forEach(function(id){ $(id).addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); $('loginBtn').click(); } }); });
   $('logoutBtn').addEventListener('click',function(){
-    token=null; pass=null; admin=false; details={};
+    token=null; pass=null; admin=false; details={}; contacts=[];
     store('ces27-admin-token',null); store('ces27-admin-pass',null); store('ces27-draft',null);
-    $('tokenInput').value=''; $('passInput').value='';
+    $('tokenInput').value=''; $('passInput').value=''; $('pwInput').value='';
     $('adminToggle').hidden=false; msg('');
     load();
   });
-  $('discardBtn').addEventListener('click',function(){ var o=JSON.parse(savedSnap); slots=o.s; details=o.d; render(); msg('Changes discarded.'); });
+  $('discardBtn').addEventListener('click',function(){ var o=JSON.parse(savedSnap); slots=o.s; details=o.d; people=o.p||[]; contacts=o.c||[]; vault=o.v||null; syncPeople(); render(); msg('Changes discarded.'); });
 
   function fillTimes(sel,list,val){
     sel.textContent='';
@@ -613,22 +844,34 @@ dialog{max-height:calc(100dvh - 32px)}
   }
   // Edits the range [s,e) of one column: a clicked block (a whole meeting) or a dragged selection.
   // The form is pre-filled from the first booked/held/unavailable slot inside the range, if there is one.
-  function openEditor(t,d,s,e){
-    var k=key(t,d,s);
-    for(var m=s;m<e;m+=STEP){ if(state(key(t,d,m))!=='open'){ k=key(t,d,m); break; } }
-    editing={t:t,d:d,s:s,e:e}; clashWarned=false;
-    var w=whenText(k), info=details[k]||{};
-    $('dlgTitle').textContent=w.track; $('dlgWhen').textContent=w.day+' · '+C.tz;
+  // Everyone whose column on day d holds a slot of meeting mid.
+  function holders(d,mid){ return people.filter(function(p){ return hours.some(function(h){ return (details[key(p.id,d,h)]||{}).mid===mid; }); }).map(function(p){ return p.id; }); }
+  // mt = the meeting clicked (null for a new one). The LG attendees are chips: click to add, click again to remove.
+  function openEditor(d,s,e,mt){
+    var info=mt?(mt.info||{}):{}, st=mt?mt.st:'booked';
+    var group=mt?mt.people.slice():(who?[who]:[]);
+    editing={d:d,s:s,e:e,old:mt?mt.keys.slice():[],mid:(mt&&info.mid)||null}; clashWarned=false;
+    var p=parts(d);
+    $('dlgTitle').textContent=mt?'Edit meeting':'New meeting'; $('dlgWhen').textContent=p.dow+' '+p.mon+' '+p.day+' · '+C.tz;
+    var pl=$('pplList'); pl.textContent='';
+    people.forEach(function(pp){
+      var c=el('button','chip',pp.name); c.type='button'; c.dataset.id=pp.id;
+      c.setAttribute('aria-pressed',group.indexOf(pp.id)>=0?'true':'false');
+      c.addEventListener('click',function(){ c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true'); clashWarned=false; });
+      pl.appendChild(c);
+    });
+    if(!people.length) pl.appendChild(el('span','msg','No LG attendees yet. Add them under People.'));
     fillTimes($('fStart'),hours,s);
     fillTimes($('fEnd'),hours.map(function(m){return m+STEP}),e);
-    $('fStatus').value=state(k)==='open'?'booked':state(k);
+    $('fStatus').value=st;
     $('fCo').value=info.company||''; $('fName').value=info.name||'';
     $('fEmail').value=info.email||''; $('fPhone').value=info.phone||''; $('fAddr').value=info.address||''; $('fNote').value=info.note||'';
     setAtts(info.attendees);
     applyWarned=false; markMissing(false);
     var list=$('coList'); list.textContent='';
     Object.keys(partners()).sort(function(a,b){return a.localeCompare(b)}).forEach(function(c){ var o=document.createElement('option'); o.value=c; list.appendChild(o); });
-    $('dlg').showModal(); $('fCo').focus();
+    fillConList();
+    $('dlg').showModal(); (people.length?pl.querySelector('.chip'):$('fCo')).focus();
   }
   // Known partners, built from every saved slot's details (last entry per company wins).
   function partners(){
@@ -639,16 +882,87 @@ dialog{max-height:calc(100dvh - 32px)}
   $('fCo').addEventListener('input',function(){
     var p=partners()[$('fCo').value.trim()];
     if(!p) return;
-    $('fName').value=p.name||''; $('fEmail').value=p.email||''; $('fPhone').value=p.phone||''; $('fAddr').value=p.address||'';
+    $('fName').value=p.name||''; $('fEmail').value=p.email||''; $('fPhone').value=p.phone||''; $('fAddr').value=p.address||'';  // (mid is not copied)
     setAtts(p.attendees);
   });
+  // ---- contact book ----
+  function norm(v){ return (v||'').trim().toLowerCase(); }
+  // US phone numbers are kept as 3-3-4 (408-555-0100); "+1" is dropped. Other countries, extensions or text stay as typed.
+  function fmtPhone(v){
+    v=(v||'').trim(); if(!v) return v;
+    var d=v.replace(/\D/g,'');
+    if(v.charAt(0)==='+'){ if(d.length===11 && d.charAt(0)==='1') d=d.slice(1); else return v; }
+    else if(d.length===11 && d.charAt(0)==='1') d=d.slice(1);
+    if(d.length>10 || /[a-z]/i.test(v)) return v;
+    if(d.length<=3) return d;
+    if(d.length<=6) return d.slice(0,3)+'-'+d.slice(3);
+    return d.slice(0,3)+'-'+d.slice(3,6)+'-'+d.slice(6);
+  }
+  // Format while typing (only when the caret is at the end, so editing in the middle is not disturbed) and on leaving the field.
+  function phoneInput(i){
+    i.addEventListener('input',function(){ if(i.selectionStart===i.value.length && i.value.charAt(0)!=='+'){ var f=fmtPhone(i.value); if(f!==i.value) i.value=f; } });
+    i.addEventListener('change',function(){ i.value=fmtPhone(i.value); });
+  }
+  phoneInput($('fPhone'));
+  // The book plus every person already named in a saved meeting (so meetings entered before the book existed count too).
+  // Saved book entries win; names found only in meetings are offered but not stored until Contacts is saved or a meeting is applied.
+  function allContacts(){
+    var out=contacts.slice(), seen={};
+    out.forEach(function(c){ seen[norm(c.name)]=1; });
+    function add(o){ var n=norm(o.name); if(!n||seen[n]) return; seen[n]=1; out.push(o); }
+    Object.keys(details).sort().forEach(function(k){
+      var d=details[k]; if(!d) return;
+      add({name:d.name,company:d.company,email:d.email,phone:d.phone,address:d.address});
+      (d.attendees||[]).forEach(function(a){ add({name:a.name,email:a.email,company:d.company}); });
+    });
+    return out.map(function(c){ var o={}; Object.keys(c).forEach(function(f){ if(c[f]) o[f]=c[f]; }); o.name=(o.name||'').trim(); return o; })
+              .sort(function(a,b){ return (a.company||'~').localeCompare(b.company||'~') || a.name.localeCompare(b.name); });
+  }
+  function findContact(name){ var n=norm(name); if(!n) return null; var l=allContacts(); for(var i=0;i<l.length;i++){ if(norm(l[i].name)===n) return l[i]; } return null; }
+  function fillConList(){
+    var l=$('conList'), pk=$('fPick'), list=allContacts();
+    l.textContent=''; pk.length=1;
+    list.forEach(function(c,i){
+      var o=document.createElement('option'); o.value=c.name; o.label=[c.company,c.email].filter(Boolean).join(' · '); l.appendChild(o);
+      var q=document.createElement('option'); q.value=c.name; q.textContent=c.name+(c.company?'  —  '+c.company:''); pk.appendChild(q);
+    });
+    pk.options[0].textContent=list.length?'Pick a saved contact to fill in the details…':'No saved contacts yet (add them under Contacts)';
+    pk.value='';
+  }
+  function flash(id){ var e=$(id); e.classList.remove('filled'); void e.offsetWidth; e.classList.add('filled'); }
+  // Picking a saved name as point of contact fills in the rest; location only when it is still empty.
+  $('fPick').addEventListener('change',function(){
+    if(!this.value) return;
+    $('fName').value=this.value; flash('fName'); $('fName').dispatchEvent(new Event('input'));
+    this.value='';
+  });
+  $('fName').addEventListener('input',function(){
+    var c=findContact($('fName').value); if(!c) return;
+    if(c.company){ $('fCo').value=c.company; flash('fCo'); }
+    if(c.email){ $('fEmail').value=c.email; flash('fEmail'); }
+    if(c.phone){ $('fPhone').value=fmtPhone(c.phone); flash('fPhone'); }
+    if(c.address && !$('fAddr').value.trim()){ $('fAddr').value=c.address; flash('fAddr'); }
+    if(applyWarned) markMissing(true);
+  });
+  // Every meeting saved teaches the book: its point of contact and named attendees are added or updated.
+  function learnContacts(info){
+    function upsert(o){
+      if(!o.name) return;
+      var c=findContact(o.name);
+      if(!c){ c={id:newId('c'),name:o.name.trim()}; contacts.push(c); }
+      ['company','email','phone','address'].forEach(function(f){ if(o[f]) c[f]=f==='phone'?fmtPhone(o[f]):o[f]; });
+    }
+    upsert({name:info.name,company:info.company,email:info.email,phone:info.phone,address:info.address});
+    (info.attendees||[]).forEach(function(a){ upsert({name:a.name,email:a.email,company:info.company}); });
+  }
   // Additional attendees: any number of name + email rows under the point of contact.
   function addAttRow(a){
     var r=el('div','attrow');
-    var n=el('input','att-name'); n.type='text'; n.autocomplete='off'; n.placeholder='Name'; n.setAttribute('aria-label','Attendee name'); n.value=(a&&a.name)||'';
+    var n=el('input','att-name'); n.type='text'; n.autocomplete='off'; n.placeholder='Name'; n.setAttribute('aria-label','Attendee name'); n.value=(a&&a.name)||''; n.setAttribute('list','conList');
     var m=el('input','att-email'); m.type='email'; m.autocomplete='off'; m.placeholder='Email'; m.setAttribute('aria-label','Attendee email'); m.value=(a&&a.email)||'';
     var x=el('button','attdel','×'); x.type='button'; x.setAttribute('aria-label','Remove attendee');
     x.addEventListener('click',function(){ r.remove(); $('attAdd').focus(); });
+    n.addEventListener('input',function(){ var c=findContact(n.value); if(c&&c.email){ m.value=c.email; m.classList.remove('filled'); void m.offsetWidth; m.classList.add('filled'); } });
     r.appendChild(n); r.appendChild(m); r.appendChild(x); $('attList').appendChild(r);
     return n;
   }
@@ -662,16 +976,18 @@ dialog{max-height:calc(100dvh - 32px)}
   $('attAdd').addEventListener('click',function(){ addAttRow().focus(); });
   var applyWarned=false;
   function formInfo(){
-    return {company:$('fCo').value.trim(),name:$('fName').value.trim(),email:$('fEmail').value.trim(),phone:$('fPhone').value.trim(),address:$('fAddr').value.trim(),attendees:readAtts(),note:$('fNote').value.trim()};
+    return {company:$('fCo').value.trim(),name:$('fName').value.trim(),email:$('fEmail').value.trim(),phone:fmtPhone($('fPhone').value),address:$('fAddr').value.trim(),attendees:readAtts(),note:$('fNote').value.trim()};
   }
   // show = true: paint every empty required field red (only for Booked). Returns the missing list.
   function markMissing(show){
-    var miss = ($('fStatus').value==='booked') ? missingOf(formInfo()) : [];
-    REQ.forEach(function(f){ $(REQ_INPUT[f]).closest('.field').classList.toggle('missing', show && miss.indexOf(f)>=0); });
+    var st=$('fStatus').value, info=formInfo(), must=mustOf(info,st), soft=softOf(info,st), miss=soft.concat(must);
+    Object.keys(REQ_INPUT).forEach(function(f){ REQ_INPUT[f].forEach(function(id){ $(id).closest('.field').classList.toggle('missing', show && miss.indexOf(f)>=0); }); });
     var m=$('dlgMsg');
-    if(show && miss.length){ m.hidden=false; m.textContent='Missing: '+miss.map(function(f){return REQ_LABEL[f]}).join(', ')+'. Fill them in, or press Apply again to save without them.'; }
+    function names(l){ return l.map(function(f){return REQ_LABEL[f]}).join(', '); }
+    if(show && must.length){ m.hidden=false; m.textContent='Required: '+names(must)+'. Fill '+(must.length>1?'them':'it')+' in to save.'+(soft.length?' Company is also empty.':''); }
+    else if(show && soft.length){ m.hidden=false; m.textContent='Company is empty. Fill it in, or press Apply again to save without it.'; }
     else { m.hidden=true; m.textContent=''; }
-    return miss;
+    return {must:must,soft:soft};
   }
   ['fCo','fName','fEmail','fPhone','fAddr','fStatus'].forEach(function(id){
     $(id).addEventListener(id==='fStatus'?'change':'input',function(){ if(applyWarned) markMissing(true); });
@@ -684,24 +1000,146 @@ dialog{max-height:calc(100dvh - 32px)}
     e.preventDefault();
     var E=editing, ns=Number($('fStart').value), ne=Number($('fEnd').value), st=$('fStatus').value, m;
     if(ne<=ns){ dlgError('The end time must be after the start time.'); $('fEnd').focus(); return; }
-    // Warn once before the new time range overwrites a different booking on this track.
-    var clash=[];
-    for(m=ns;m<ne;m+=STEP){ if((m<E.s||m>=E.e) && state(key(E.t,E.d,m))!=='open') clash.push(fmt(m)); }
-    if(clash.length && !clashWarned){ clashWarned=true; dlgError('This range overlaps another entry at '+clash.join(', ')+'. Press Apply again to replace it.'); return; }
-    var miss=markMissing(true);
-    if(miss.length && !applyWarned){ applyWarned=true; $(REQ_INPUT[miss[0]]).focus(); return; }
+    var sel=[].filter.call($('pplList').querySelectorAll('.chip'),function(c){ return c.getAttribute('aria-pressed')==='true'; }).map(function(c){ return c.dataset.id; });
+    var old={}; E.old.forEach(function(k){ old[k]=1; });
+    if(st!=='open'){
+      if(!sel.length){ dlgError('Click at least one LG attendee.'); var c0=$('pplList').querySelector('.chip'); if(c0) c0.focus(); return; }
+      // Warn once when a picked person already has another entry in the new time.
+      var clash=[];
+      sel.forEach(function(p){ for(m=ns;m<ne;m+=STEP){ var k=key(p,E.d,m); if(slots[k] && !old[k]){ clash.push(TRACK[p]+' '+fmt(m)); } } });
+      if(clash.length && !clashWarned){ clashWarned=true; dlgError('Already booked: '+clash.slice(0,6).join(', ')+(clash.length>6?' …':'')+'. Press Apply again to replace those entries.'); return; }
+      var mm=markMissing(true);
+      if(mm.must.length){ applyWarned=true; $(REQ_INPUT[mm.must[0]][0]).focus(); return; }   // never saved without them
+      if(mm.soft.length && !applyWarned){ applyWarned=true; $('fCo').focus(); return; }
+    }
     var info=formInfo();
     Object.keys(info).forEach(function(x){ if(!info[x] || (Array.isArray(info[x]) && !info[x].length)) delete info[x]; });
-    // Slots of the original meeting that fall outside the new range are freed.
-    for(m=E.s;m<E.e;m+=STEP){ if(m<ns||m>=ne){ var ok=key(E.t,E.d,m); delete slots[ok]; delete details[ok]; } }
-    for(m=ns;m<ne;m+=STEP){
-      var k=key(E.t,E.d,m);
-      if(st==='open'){ delete slots[k]; delete details[k]; }
-      else { slots[k]=st; if(Object.keys(info).length) details[k]=JSON.parse(JSON.stringify(info)); else delete details[k]; }
-    }
+    info.mid=E.mid||newId('m');
+    // Replace the meeting as it was with the meeting as it is now ("Free" just removes it).
+    E.old.forEach(function(k){ delete slots[k]; delete details[k]; });
+    if(st!=='open') sel.forEach(function(p){
+      for(m=ns;m<ne;m+=STEP){ var k=key(p,E.d,m); slots[k]=st; details[k]=JSON.parse(JSON.stringify(info)); }
+    });
     $('dlg').close(); render();
-    var b=$('slot-'+key(E.t,E.d,ns).replace('|','-')); if(b) b.focus();
+    if(isMeeting(st)) learnContacts(info);
     save();  // every Apply is written to GitHub straight away
+  });
+
+  // ---- Contacts dialog (admin) ----
+  var CF=['name','company','email','phone','address'], CPH={name:'Name',company:'Company',email:'Email',phone:'Phone',address:'Location'};
+  function conMsg(t){ var m=$('conMsg'); m.hidden=!t; m.textContent=t||''; }
+  function addConRow(c){
+    var r=el('div','crow'); r.dataset.id=(c&&c.id)||'';
+    CF.forEach(function(f){
+      var i=el('input'); i.type=f==='email'?'email':f==='phone'?'tel':'text'; i.autocomplete='off'; i.dataset.f=f;
+      i.placeholder=CPH[f]; i.setAttribute('aria-label',CPH[f]); i.value=(c&&c[f])||''; if(f==='phone'){ i.value=fmtPhone(i.value); phoneInput(i); } r.appendChild(i);
+    });
+    var x=el('button','attdel','×'); x.type='button'; x.setAttribute('aria-label','Remove contact');
+    x.addEventListener('click',function(){ r.remove(); $('conAdd').focus(); });
+    r.appendChild(x); $('conRows').appendChild(r);
+    return r.querySelector('input');
+  }
+  function filterCon(){
+    var q=norm($('conSearch').value);
+    [].forEach.call($('conRows').querySelectorAll('.crow'),function(r){
+      var txt=[].map.call(r.querySelectorAll('input'),function(i){ return i.value; }).join(' ').toLowerCase();
+      r.hidden=!!q && txt.indexOf(q)<0;
+    });
+  }
+  $('conBtn').addEventListener('click',function(){
+    $('conRows').textContent=''; $('conSearch').value=''; $('conPaste').value=''; conMsg('');
+    allContacts().slice().sort(function(a,b){ return a.name.localeCompare(b.name); }).forEach(addConRow);
+    $('conDlg').showModal(); (contacts.length?$('conSearch'):addConRow()).focus();
+  });
+  $('conSearch').addEventListener('input',filterCon);
+  $('conAdd').addEventListener('click',function(){ $('conSearch').value=''; filterCon(); addConRow().focus(); });
+  $('conCancel').addEventListener('click',function(){ $('conDlg').close(); });
+  $('conImport').addEventListener('click',function(){
+    var n=0;
+    $('conPaste').value.split(/\r?\n/).forEach(function(line){
+      if(!line.trim()) return;
+      var v=line.split(line.indexOf('\t')>=0?'\t':',').map(function(x){ return x.trim(); });
+      if(!v[0] || /^name$/i.test(v[0])) return;   // skip a header row
+      var c={}; CF.forEach(function(f,i){ c[f]=v[i]||''; }); c.phone=fmtPhone(c.phone);
+      // same name already in the list: update that row instead of adding a twin
+      var hit=[].filter.call($('conRows').querySelectorAll('.crow'),function(r){ return norm(r.querySelector('[data-f=name]').value)===norm(c.name); })[0];
+      if(hit) CF.forEach(function(f){ if(c[f]) hit.querySelector('[data-f='+f+']').value=c[f]; });
+      else addConRow(c);
+      n++;
+    });
+    $('conPaste').value=''; $('conSearch').value=''; filterCon();
+    conMsg(n?n+' row'+(n>1?'s':'')+' added. Press Save to keep them.':'Nothing to add. Paste one contact per line.');
+  });
+  $('conForm').addEventListener('submit',function(e){
+    e.preventDefault();
+    var next=[], seen={}, dup='';
+    [].forEach.call($('conRows').querySelectorAll('.crow'),function(r){
+      var c={id:r.dataset.id||newId('c')};
+      CF.forEach(function(f){ var v=r.querySelector('[data-f='+f+']').value.trim(); if(f==='phone') v=fmtPhone(v); if(v) c[f]=v; });
+      if(!c.name) return;
+      if(seen[norm(c.name)]) dup=c.name; seen[norm(c.name)]=1;
+      next.push(c);
+    });
+    if(dup){ conMsg('"'+dup+'" is listed twice. Keep one row per name.'); return; }
+    contacts=next; $('conDlg').close(); render(); save();
+  });
+
+  // ---- Login password (admin) ----
+  function vaultMsg(t){ var m=$('vaultMsg'); m.hidden=!t; m.textContent=t||''; }
+  $('vaultBtn').addEventListener('click',function(){
+    $('vPw').value=''; $('vPw2').value=''; vaultMsg(vault?'A login password is set. Saving here replaces it.':'');
+    $('vaultOff').hidden=!vault; $('vaultDlg').showModal(); $('vPw').focus();
+  });
+  $('vaultCancel').addEventListener('click',function(){ $('vaultDlg').close(); });
+  $('vaultOff').addEventListener('click',function(){ vault=null; $('vaultDlg').close(); render(); save(); msg('Login password turned off. Admins now need the GitHub token.'); });
+  $('vaultForm').addEventListener('submit',async function(e){
+    e.preventDefault();
+    var a=$('vPw').value, b=$('vPw2').value;
+    if(a.length<8){ vaultMsg('Use at least 8 characters.'); $('vPw').focus(); return; }
+    if(a!==b){ vaultMsg('The two passwords are different.'); $('vPw2').focus(); return; }
+    vaultMsg('Encrypting…');
+    vault=await sealVault(a);
+    $('vaultDlg').close(); render(); save();
+  });
+
+  // ---- People (admin): the calendar's columns ----
+  var pplWarned=false;
+  function pplMsg(t){ var m=$('pplMsg'); m.hidden=!t; m.textContent=t||''; }
+  function addPplRow(p){
+    var r=el('div','prow'); r.dataset.id=(p&&p.id)||'';
+    var n=el('input'); n.type='text'; n.autocomplete='off'; n.placeholder='Name'; n.setAttribute('aria-label','Name'); n.value=(p&&p.name)||'';
+    var x=el('button','attdel','×'); x.type='button'; x.setAttribute('aria-label','Remove person');
+    x.addEventListener('click',function(){ r.remove(); pplWarned=false; pplMsg(''); $('pplAdd').focus(); });
+    r.appendChild(n); r.appendChild(x); $('pplRows').appendChild(r);
+    return n;
+  }
+  $('pplBtn').addEventListener('click',function(){
+    $('pplRows').textContent=''; people.forEach(addPplRow);
+    pplWarned=false; pplMsg(''); $('pplDlg').showModal();
+    (people.length?$('pplAdd'):addPplRow()).focus();
+  });
+  $('pplAdd').addEventListener('click',function(){ addPplRow().focus(); });
+  $('pplCancel').addEventListener('click',function(){ $('pplDlg').close(); });
+  $('pplForm').addEventListener('submit',function(e){
+    e.preventDefault();
+    var next=[], seen={}, dup='';
+    [].forEach.call($('pplRows').querySelectorAll('.prow'),function(r){
+      var name=r.querySelector('input').value.trim(); if(!name) return;
+      if(seen[name.toLowerCase()]) dup=name; seen[name.toLowerCase()]=1;
+      next.push({id:r.dataset.id||newId('p'),name:name});
+    });
+    if(dup){ pplMsg('"'+dup+'" is listed twice.'); return; }
+    var keep={}; next.forEach(function(p){ keep[p.id]=1; });
+    var gone=people.filter(function(p){ return !keep[p.id]; });
+    function owns(p,k){ return k.split('|')[0]===p.id; }
+    var withEntries=gone.filter(function(p){ return Object.keys(slots).some(function(k){ return owns(p,k); }); });
+    if(withEntries.length && !pplWarned){
+      pplWarned=true;
+      pplMsg(withEntries.map(function(p){return p.name}).join(', ')+' still '+(withEntries.length>1?'have':'has')+' entries on the calendar. Press Save again to remove '+(withEntries.length>1?'them':'that person')+' and those entries.');
+      return;
+    }
+    gone.forEach(function(p){ Object.keys(slots).forEach(function(k){ if(owns(p,k)){ delete slots[k]; delete details[k]; } }); });
+    people=next; syncPeople(); $('pplDlg').close(); render(); save();
   });
 
   // Local changes = slots whose status or details differ from the last saved copy.
@@ -720,14 +1158,22 @@ dialog{max-height:calc(100dvh - 32px)}
     });
   }
   // Unsaved edits are mirrored to this browser so a failed save or a reload never loses them.
+  function peopleChanged(){ try{ return JSON.stringify(JSON.parse(savedSnap).p||[])!==JSON.stringify(people); }catch(e){ return false; } }
+  function contactsChanged(){ try{ return JSON.stringify(JSON.parse(savedSnap).c||[])!==JSON.stringify(contacts); }catch(e){ return false; } }
   function backupDraft(){
     if(!admin) return;
-    var ch=localChanges();
-    store('ces27-draft', Object.keys(ch).length ? JSON.stringify(ch) : null);
+    var ch=localChanges(), pc=peopleChanged(), cc=contactsChanged();
+    store('ces27-draft', (Object.keys(ch).length||pc||cc) ? JSON.stringify({v:2,ch:ch,p:pc?people:null,c:cc?contacts:null}) : null);
   }
   function restoreDraft(){
     var raw=store('ces27-draft'); if(!raw) return false;
-    try{ var ch=migrate(JSON.parse(raw)); if(!Object.keys(ch).length) return false; applyChanges(ch); return true; }catch(e){ return false; }
+    try{
+      var o=JSON.parse(raw), ch=migrate((o.v===2?o.ch:o)||{}), any=false;
+      if(Object.keys(ch).length){ applyChanges(ch); any=true; }
+      if(o.v===2 && o.p){ people=o.p; syncPeople(); any=true; }
+      if(o.v===2 && o.c){ contacts=o.c; any=true; }
+      return any;
+    }catch(e){ return false; }
   }
 
   var saveAgain=false;
@@ -737,19 +1183,21 @@ dialog{max-height:calc(100dvh - 32px)}
     saving=true; render(); msg('Saving…');
     try{
       var clean={}; Object.keys(details).forEach(function(k){ if(slots[k]) clean[k]=details[k]; }); details=clean;
+      var sent=snap();  // what this save writes; edits made while it is in flight stay unsaved and go in the next save
       var blob=Object.keys(details).length? await encryptDetails(sorted(details),pass,remote&&remote.details) : null;
-      var body={slots:sorted(slots),details:blob,updated:new Date().toISOString()};
-      var payload={message:'Update bookings',content:textb64(JSON.stringify(body,null,2)+'\n'),branch:C.branch};
+      var cblob=contacts.length? await encryptDetails(contacts,pass,(remote&&(remote.contacts||remote.details))) : null;
+      var body={people:people,slots:sorted(slots),details:blob,contacts:cblob,vault:vault,updated:new Date().toISOString()};
+      var payload={message:'Update CES 2027 bookings',content:textb64(JSON.stringify(body,null,2)+'\n'),branch:C.branch};
       if(sha) payload.sha=sha;
       var r=await fetch(API,{method:'PUT',headers:Object.assign(headers(),{'Content-Type':'application/json'}),body:JSON.stringify(payload)});
       var j=await r.json().catch(function(){return {}});
       saving=false;
       if(r.ok){
-        sha=j.content.sha; remote=body; savedSnap=snap(); store('ces27-draft',null); render();
+        sha=j.content.sha; remote=body; savedSnap=sent; backupDraft(); render();
         msg('Saved to GitHub. Partners see Booked when they open or refresh the page; the details stay encrypted.');
       } else if((r.status===409||r.status===422) && !retried){
         // someone saved in between: load theirs, re-apply only my edits on top, save once more
-        var ch=localChanges(); await load(); applyChanges(ch); render(); saving=false; await save(true); return;
+        var ch=localChanges(), lp=peopleChanged()?people:null, lc=contactsChanged()?contacts:null; await load(); applyChanges(ch); if(lp){ people=lp; syncPeople(); } if(lc) contacts=lc; render(); saving=false; await save(true); return;
       } else { render(); msg('Save failed (GitHub error '+r.status+'). Your changes are kept in this browser; press Save bookings to retry.',true); }
     }catch(e){ saving=false; render(); msg('Save failed: no connection to GitHub. Your changes are kept in this browser; press Save bookings to retry.',true); }
     if(saveAgain){ saveAgain=false; save(); }
@@ -768,24 +1216,28 @@ dialog{max-height:calc(100dvh - 32px)}
     hours.forEach(function(h){
       var k=key(t,d,h), st=state(k);
       if(st!=='booked' && st!=='hold'){ cur=null; return; }
-      var info=details[k]||{}, id=st+'|'+(info.company||'');
+      var info=details[k]||{}, id=st+'|'+(info.mid||info.company||'');
       if(cur && cur.id===id && cur.e===h){ cur.e=h+STEP; return; }
       cur={id:id,s:h,e:h+STEP,state:st,info:info}; out.push(cur);
     });
     return out;
   }
-  // Every meeting block on one day, both tracks, sorted by start time; each tagged with its track.
+  // Every meeting on one day for the people in view, sorted by start time; a meeting several people attend is listed once.
   function dayMeetings(d){
-    var all=[];
-    C.tracks.forEach(function(t){ meetingBlocks(t.id,d).forEach(function(b){ b.track=t.name; all.push(b); }); });
-    return all.sort(function(a,b){ return a.s-b.s || a.track.localeCompare(b.track); });
+    var map={}, all=[];
+    VT.forEach(function(t){ meetingBlocks(t.id,d).forEach(function(b){
+      var id=b.id+'|'+b.s+'|'+b.e;
+      if(map[id]){ map[id].people.push(t.name); return; }
+      b.people=[t.name]; map[id]=b; all.push(b);
+    }); });
+    return all.sort(function(a,b){ return a.s-b.s || (a.info.company||'').localeCompare(b.info.company||''); });
   }
   // Slide layout mirrors the team's itinerary template: 조식 / 오전 / 중식 / 오후 / 석식 rows, one column per day.
   function buildSlide(pptx, meals, now){
     var KDOW=['일','월','화','수','목','금','토'];
     var FONT='Malgun Gothic', INK='111111', LINE='8C8C8C', HEAD='E9E9E9';
     var s=pptx.addSlide();
-    s.addText('LG R&D CES 2027 Partner Meetings',{x:0.45,y:0.22,w:7.4,h:0.55,fontFace:FONT,fontSize:22,bold:true,color:INK,margin:0,valign:'middle'});
+    s.addText('LG R&D CES 2027 Partner Meetings'+(ONE?' · '+VT[0].name:''),{x:0.45,y:0.22,w:7.4,h:0.55,fontFace:FONT,fontSize:22,bold:true,color:INK,margin:0,valign:'middle'});
     s.addText((now.getMonth()+1)+'/'+now.getDate()+'/'+String(now.getFullYear()).slice(2)+' 업데이트 기준',{x:7.9,y:0.3,w:3,h:0.4,fontFace:FONT,fontSize:10,bold:true,color:INK,margin:0,valign:'middle'});
     s.addShape(pptx.ShapeType.line,{x:0,y:0.88,w:13.33,h:0,line:{color:INK,width:0.75}});
 
@@ -807,9 +1259,9 @@ dialog{max-height:calc(100dvh - 32px)}
       var runs=[];
       list.forEach(function(b,i){
         if(i) runs.push(line(' ',{fontSize:5}));
-        runs.push({text:fmt(b.s)+' ~ '+fmt(b.e)+'   ',options:{}});
-        runs.push(line(b.track,{fontSize:8.5,color:'666666'}));
+        runs.push(line(fmt(b.s)+' ~ '+fmt(b.e)));
         runs.push(line((b.info.company||'Booked')+' 미팅'+(b.state==='hold'?' (가예약)':''),{bold:true}));
+        if(!ONE) runs.push(line(b.people.join(', '),{fontSize:7.5,color:'666666'}));
       });
       return runs;
     }
@@ -852,8 +1304,8 @@ dialog{max-height:calc(100dvh - 32px)}
       if(id==='|'||c.seen[id]) return; c.seen[id]=1; list.push(p);
     }
     C.days.forEach(function(d){
-      C.tracks.forEach(function(t){
-        // meetings (consecutive hours merged); the same block on both tracks is listed once
+      VT.forEach(function(t){
+        // meetings (consecutive slots merged); a meeting several people attend is listed once
         meetingBlocks(t.id,d).forEach(function(b){
           if(!b.info.company) return;
           var c=co(b.info.company), mk=d+'|'+fmt(b.s)+'|'+fmt(b.e)+'|'+b.state;
@@ -885,7 +1337,7 @@ dialog{max-height:calc(100dvh - 32px)}
       var meet=[], poc=[], att=[], addr=[];
       var ms=Object.keys(c.meetings).sort().map(function(k){ return c.meetings[k]; });
       ms.forEach(function(m){
-        var tail=(m.state==='hold'?' (가예약)':'')+(m.tracks.length<C.tracks.length?' · '+m.tracks.join(', '):'');
+        var tail=(m.state==='hold'?' (가예약)':'')+(!ONE?' · '+m.tracks.join(', '):'');
         meet.push(L(dayLabel(m.d)+' '+fmt(m.s)+' ~ '+fmt(m.e)+tail));
       });
       var pocLines=0;
@@ -967,12 +1419,12 @@ dialog{max-height:calc(100dvh - 32px)}
   function openAdmin(){
     var t=store('ces27-admin-token'), p=store('ces27-admin-pass');
     if(t&&p){ unlock(t,p); return; }   // this browser already has a saved login
-    $('adminBox').hidden=false; $('adminToggle').setAttribute('aria-expanded','true'); $('tokenInput').focus();
+    $('adminBox').hidden=false; $('adminToggle').setAttribute('aria-expanded','true'); ($('tokenFields').hidden?$('pwInput'):$('tokenInput')).focus();
   }
   function exitAdmin(){
     if(snap()!==savedSnap){ msg('Unsaved changes. Save or discard them first.',true); return; }
     // back to the partner view; the saved login stays, so the next "Admin" click unlocks straight away
-    admin=false; token=null; pass=null; details={};
+    admin=false; token=null; pass=null; details={}; contacts=[];
     $('adminToggle').hidden=false; msg('');
     if(location.hash==='#admin') history.replaceState(null,'',location.pathname+location.search);
     load();
