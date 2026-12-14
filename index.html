@@ -211,6 +211,25 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
 .dayadd:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .dayadd:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .daycard .list{display:flex;flex-direction:column;gap:6px;padding:8px}
+.fulist{display:flex;flex-direction:column;gap:6px}
+.fulist:empty{display:none}
+.furow{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,.55fr) auto;gap:6px;align-items:center}
+.furow input[type=checkbox],.fuitem input[type=checkbox]{accent-color:var(--open);width:17px;height:17px;margin:0}
+.furow.done .futext{text-decoration:line-through;color:var(--muted)}
+.slot .fu{font-size:11.5px;font-weight:700;color:var(--hold);margin-top:2px}
+.slot .fu.ok{color:var(--open)}
+.abtn.alert{background:var(--admin-bar-ink);color:var(--admin-bar)}
+.fuall{display:flex;flex-direction:column;gap:12px;max-height:60vh;overflow:auto}
+.fumeet{border:1px solid var(--rule);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.fuhead{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.fuhead b{font-size:14px}
+.fuhead span{font-size:12.5px;color:var(--muted)}
+.fuhead .btn{margin-left:auto}
+.fuitem{display:flex;gap:8px;align-items:flex-start;font-size:14px;cursor:pointer}
+.fuitem.done span{text-decoration:line-through;color:var(--muted)}
+.fuitem em{font-style:normal;font-size:12px;color:var(--accent);font-weight:600;margin-left:6px}
+.fuempty{color:var(--muted);font-size:14px}
+.fushow{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
 .daycard .none{color:var(--muted);font-size:13px;padding:4px 2px}
 .field .ppl label{display:flex;gap:6px;align-items:center;font-size:14px;font-weight:500;color:var(--ink);letter-spacing:0;cursor:pointer}
 .ppl input{accent-color:var(--accent);width:16px;height:16px;margin:0}
@@ -232,6 +251,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     <button class="abtn" id="vaultBtn" type="button" title="Set the password that lets admins sign in on any device without the GitHub token">Login password</button>
     <button class="abtn" id="pplBtn" type="button" title="Add, rename or remove the people on the calendar">People</button>
     <button class="abtn" id="conBtn" type="button" title="Partner contact book: pick a name in a meeting and the rest fills in">Contacts</button>
+    <button class="abtn" id="fuBtn" type="button" title="Every follow-up still open, across all meetings">Follow-ups</button>
     <button class="abtn" id="pptBtn" type="button" title="Download the booked schedule and partner contacts as PowerPoint slides">Export PPT</button>
     <button class="abtn" id="logoutBtn" type="button" title="Exit and forget the token on this browser">Lock</button>
     <button class="abtn" id="exitBtn" type="button" title="Back to the partner view">Exit</button>
@@ -310,6 +330,11 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     </div>
     <div class="field"><label for="fAddr">Location / address <span class="req" aria-hidden="true">*</span></label><input id="fAddr" type="text" autocomplete="off" placeholder="Street, city, or meeting room / video link"></div>
     <div class="field"><label for="fNote">Note</label><textarea id="fNote"></textarea></div>
+    <div class="field" role="group" aria-labelledby="fuLbl">
+      <span class="lbl" id="fuLbl">Follow-ups</span>
+      <div class="fulist" id="fuList"></div>
+      <button class="btn ghost small" type="button" id="fuAdd">+ Add follow-up</button>
+    </div>
     <p class="reqnote"><span class="req">*</span> Required for Booked and Tentatively held: point of contact, email or phone (at least one), and location.</p>
     <p class="dlg-msg" id="dlgMsg" hidden></p>
     <div class="dlg-btns">
@@ -352,6 +377,15 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       <button class="btn ghost" type="button" id="vaultCancel">Cancel</button>
       <button class="btn" type="submit">Save</button>
     </div>
+  </form>
+</dialog>
+
+<dialog id="fuDlg" class="wide">
+  <form id="fuForm" method="dialog">
+    <h3>Follow-ups</h3>
+    <label class="fushow"><input type="checkbox" id="fuShowDone"> Show completed</label>
+    <div class="fuall" id="fuAll"></div>
+    <div class="dlg-btns"><button class="btn" type="button" id="fuClose">Close</button></div>
   </form>
 </dialog>
 
@@ -583,6 +617,10 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       if(info.note) b.appendChild(el('span','pp',info.note));
     }
     var lg=names(mt.people); if(lg) b.appendChild(el('span','lg','LG: '+lg));
+    if(admin && info.followups && info.followups.length){
+      var fo=info.followups.filter(function(f){ return !f.done; }).length;
+      b.appendChild(el('span','fu'+(fo?'':' ok'), fo?'⚑ '+fo+' follow-up'+(fo>1?'s':'')+' open':'✓ Follow-ups done'));
+    }
     if(miss.length) b.appendChild(el('span','miss','Missing: '+miss.map(function(f){return REQ_LABEL[f]}).join(', ')));
     var p=parts(mt.d);
     b.setAttribute('aria-label',p.dow+' '+p.mon+' '+p.day+', '+range+', '+LABEL[st]+(admin&&info.company?', '+info.company:'')+(lg?', LG: '+lg:''));
@@ -714,6 +752,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       if(!x.M.list.length) list.appendChild(el('div','none',admin?'No meetings yet.':'No meetings.'));
       card.appendChild(list); cards.appendChild(card);
     });
+    if(admin){ var nfu=openFollowups(); $('fuBtn').textContent='Follow-ups'+(nfu?' ('+nfu+')':''); $('fuBtn').classList.toggle('alert',nfu>0); }
     if(ONE) VT.forEach(function(t){
       var n=0; C.days.forEach(function(d){ n+=meetingsOn(d).list.length; });
       var box=el('div','total');
@@ -870,7 +909,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     $('fStatus').value=st;
     $('fCo').value=info.company||''; $('fName').value=info.name||'';
     $('fEmail').value=info.email||''; $('fPhone').value=info.phone||''; $('fAddr').value=info.address||''; $('fNote').value=info.note||'';
-    setAtts(info.attendees);
+    setAtts(info.attendees); setFus(info.followups);
     applyWarned=false; markMissing(false);
     var list=$('coList'); list.textContent='';
     Object.keys(partners()).sort(function(a,b){return a.localeCompare(b)}).forEach(function(c){ var o=document.createElement('option'); o.value=c; list.appendChild(o); });
@@ -971,6 +1010,31 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     return n;
   }
   function setAtts(list){ $('attList').textContent=''; (list||[]).forEach(addAttRow); }
+  // Follow-ups: things to do after the meeting, each with an optional LG owner and a done box.
+  function addFuRow(f){
+    var r=el('div','furow'+(f&&f.done?' done':''));
+    var cb=el('input'); cb.type='checkbox'; cb.className='fudone'; cb.checked=!!(f&&f.done); cb.setAttribute('aria-label','Done');
+    cb.addEventListener('change',function(){ r.classList.toggle('done',cb.checked); });
+    var t=el('input','futext'); t.type='text'; t.autocomplete='off'; t.placeholder='e.g. Send spec sheet by Jan 15'; t.setAttribute('aria-label','Follow-up'); t.value=(f&&f.text)||'';
+    var o=el('select','fuowner'); o.setAttribute('aria-label','Owner');
+    var none=document.createElement('option'); none.value=''; none.textContent='Owner'; o.appendChild(none);
+    people.forEach(function(pp){ var x=document.createElement('option'); x.value=pp.id; x.textContent=pp.name; o.appendChild(x); });
+    o.value=(f&&f.owner&&TRACK[f.owner])?f.owner:'';
+    var x=el('button','attdel','×'); x.type='button'; x.setAttribute('aria-label','Remove follow-up');
+    x.addEventListener('click',function(){ r.remove(); $('fuAdd').focus(); });
+    r.appendChild(cb); r.appendChild(t); r.appendChild(o); r.appendChild(x); $('fuList').appendChild(r);
+    return t;
+  }
+  function setFus(list){ $('fuList').textContent=''; (list||[]).forEach(addFuRow); }
+  function readFus(){
+    return [].map.call($('fuList').querySelectorAll('.furow'),function(r){
+      var o={text:r.querySelector('.futext').value.trim()};
+      if(r.querySelector('.fudone').checked) o.done=true;
+      var w=r.querySelector('.fuowner').value; if(w) o.owner=w;
+      return o;
+    }).filter(function(o){ return o.text; });
+  }
+  $('fuAdd').addEventListener('click',function(){ addFuRow().focus(); });
   function readAtts(){
     return [].map.call($('attList').querySelectorAll('.attrow'),function(r){
       var o={}, n=r.querySelector('.att-name').value.trim(), m=r.querySelector('.att-email').value.trim();
@@ -980,7 +1044,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   $('attAdd').addEventListener('click',function(){ addAttRow().focus(); });
   var applyWarned=false;
   function formInfo(){
-    return {company:$('fCo').value.trim(),name:$('fName').value.trim(),email:$('fEmail').value.trim(),phone:fmtPhone($('fPhone').value),address:$('fAddr').value.trim(),attendees:readAtts(),note:$('fNote').value.trim()};
+    return {company:$('fCo').value.trim(),name:$('fName').value.trim(),email:$('fEmail').value.trim(),phone:fmtPhone($('fPhone').value),address:$('fAddr').value.trim(),attendees:readAtts(),note:$('fNote').value.trim(),followups:readFus()};
   }
   // show = true: paint every empty required field red (only for Booked). Returns the missing list.
   function markMissing(show){
@@ -1110,6 +1174,55 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     vault=await sealVault(a);
     $('vaultDlg').close(); doneMsg='Login password saved to GitHub. From now on admins sign in with the password alone.'; render(); save();
   });
+
+  // ---- Follow-ups overview (admin) ----
+  // One entry per meeting (details are copied on every slot of a meeting; mid ties them together).
+  function fuMeetings(){
+    var byId={}, out=[];
+    Object.keys(details).forEach(function(k){
+      var d=details[k]; if(!slots[k] || !d || !d.followups || !d.followups.length) return;
+      var day=k.split('|')[1].slice(0,10), id=(d.mid||k)+'|'+day;
+      var m=byId[id]; if(!m){ m=byId[id]={id:id,day:day,info:d,keys:[],start:1e9}; out.push(m); }
+      m.keys.push(k); m.start=Math.min(m.start,keyMin(k));
+    });
+    out.forEach(function(m){
+      var first=m.keys.filter(function(k){ return keyMin(k)===m.start; })[0], x=exact[first];
+      if(x) m.start=x[0];
+      var who={}; m.keys.forEach(function(k){ who[k.split('|')[0]]=1; }); m.people=Object.keys(who);
+    });
+    return out.sort(function(a,b){ return a.day.localeCompare(b.day) || a.start-b.start; });
+  }
+  function openFollowups(){ var n=0; fuMeetings().forEach(function(m){ m.info.followups.forEach(function(f){ if(!f.done) n++; }); }); return n; }
+  function setFollowupDone(m,i,done){
+    m.keys.forEach(function(k){ var d=details[k]; if(d && d.followups && d.followups[i]){ if(done) d.followups[i].done=true; else delete d.followups[i].done; } });
+  }
+  function drawFollowups(){
+    var box=$('fuAll'), all=$('fuShowDone').checked, any=false; box.textContent='';
+    fuMeetings().forEach(function(m){
+      var items=m.info.followups.map(function(f,i){ return {f:f,i:i}; }).filter(function(x){ return all || !x.f.done; });
+      if(!items.length) return; any=true;
+      var card=el('div','fumeet'), head=el('div','fuhead'), p=parts(m.day);
+      head.appendChild(el('b',null,(m.info.company||'Meeting')));
+      head.appendChild(el('span',null,p.dow+' '+p.mon+' '+p.day+' '+fmt(m.start)+(m.people.length?' · LG: '+names(m.people):'')));
+      var open=el('button','btn ghost small','Open meeting'); open.type='button';
+      open.addEventListener('click',function(){
+        var w=who; who=''; var mt=meetingsOn(m.day).list.filter(function(x){ return x.keys.indexOf(m.keys[0])>=0; })[0]; who=w;
+        if(mt){ $('fuDlg').close(); openEditor(mt.d,mt.t0,mt.t1,mt); }
+      });
+      head.appendChild(open); card.appendChild(head);
+      items.forEach(function(x){
+        var lab=el('label','fuitem'+(x.f.done?' done':'')), cb=el('input'); cb.type='checkbox'; cb.checked=!!x.f.done;
+        cb.addEventListener('change',function(){ setFollowupDone(m,x.i,cb.checked); render(); save(); drawFollowups(); });
+        var t=el('span',null,x.f.text); if(x.f.owner && TRACK[x.f.owner]) t.appendChild(el('em',null,TRACK[x.f.owner]));
+        lab.appendChild(cb); lab.appendChild(t); card.appendChild(lab);
+      });
+      box.appendChild(card);
+    });
+    if(!any) box.appendChild(el('p','fuempty',all?'No follow-ups yet. Add them in a meeting.':'Nothing open. All follow-ups are done.'));
+  }
+  $('fuBtn').addEventListener('click',function(){ $('fuShowDone').checked=false; drawFollowups(); $('fuDlg').showModal(); $('fuClose').focus(); });
+  $('fuShowDone').addEventListener('change',drawFollowups);
+  $('fuClose').addEventListener('click',function(){ $('fuDlg').close(); });
 
   // ---- People (admin): the calendar's columns ----
   var pplWarned=false;
