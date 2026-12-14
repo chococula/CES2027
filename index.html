@@ -1010,16 +1010,30 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     return n;
   }
   function setAtts(list){ $('attList').textContent=''; (list||[]).forEach(addAttRow); }
-  // Follow-ups: things to do after the meeting, each with an optional LG owner and a done box.
+  // Follow-ups: things to do after the meeting, each with an optional partner-side person and a done box.
+  // The person list is this meeting's point of contact and additional attendees, as typed in the form right now.
+  function partnerNames(){
+    var out=[], seen={};
+    [$('fName').value].concat([].map.call($('attList').querySelectorAll('.att-name'),function(i){ return i.value; })).forEach(function(n){
+      n=(n||'').trim(); if(n && !seen[n.toLowerCase()]){ seen[n.toLowerCase()]=1; out.push(n); }
+    });
+    return out;
+  }
+  function fillOwner(o,val){
+    var cur=val!=null?val:o.value; o.textContent='';
+    var none=document.createElement('option'); none.value=''; none.textContent='Partner contact'; o.appendChild(none);
+    var list=partnerNames(); if(cur && list.indexOf(cur)<0) list.push(cur);
+    list.forEach(function(n){ var x=document.createElement('option'); x.value=n; x.textContent=n; o.appendChild(x); });
+    o.value=cur||'';
+  }
   function addFuRow(f){
     var r=el('div','furow'+(f&&f.done?' done':''));
     var cb=el('input'); cb.type='checkbox'; cb.className='fudone'; cb.checked=!!(f&&f.done); cb.setAttribute('aria-label','Done');
     cb.addEventListener('change',function(){ r.classList.toggle('done',cb.checked); });
     var t=el('input','futext'); t.type='text'; t.autocomplete='off'; t.placeholder='e.g. Send spec sheet by Jan 15'; t.setAttribute('aria-label','Follow-up'); t.value=(f&&f.text)||'';
-    var o=el('select','fuowner'); o.setAttribute('aria-label','Owner');
-    var none=document.createElement('option'); none.value=''; none.textContent='Owner'; o.appendChild(none);
-    people.forEach(function(pp){ var x=document.createElement('option'); x.value=pp.id; x.textContent=pp.name; o.appendChild(x); });
-    o.value=(f&&f.owner&&TRACK[f.owner])?f.owner:'';
+    var o=el('select','fuowner'); o.setAttribute('aria-label','Partner contact');
+    fillOwner(o,(f&&f.owner)?(TRACK[f.owner]||f.owner):'');   // older entries kept an LG person id
+    ['focus','mousedown'].forEach(function(ev){ o.addEventListener(ev,function(){ fillOwner(o); }); });
     var x=el('button','attdel','×'); x.type='button'; x.setAttribute('aria-label','Remove follow-up');
     x.addEventListener('click',function(){ r.remove(); $('fuAdd').focus(); });
     r.appendChild(cb); r.appendChild(t); r.appendChild(o); r.appendChild(x); $('fuList').appendChild(r);
@@ -1213,7 +1227,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       items.forEach(function(x){
         var lab=el('label','fuitem'+(x.f.done?' done':'')), cb=el('input'); cb.type='checkbox'; cb.checked=!!x.f.done;
         cb.addEventListener('change',function(){ setFollowupDone(m,x.i,cb.checked); render(); save(); drawFollowups(); });
-        var t=el('span',null,x.f.text); if(x.f.owner && TRACK[x.f.owner]) t.appendChild(el('em',null,TRACK[x.f.owner]));
+        var t=el('span',null,x.f.text); if(x.f.owner) t.appendChild(el('em',null,TRACK[x.f.owner]||x.f.owner));
         lab.appendChild(cb); lab.appendChild(t); card.appendChild(lab);
       });
       box.appendChild(card);
