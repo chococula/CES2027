@@ -275,6 +275,19 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
 .fuitem{display:flex;gap:8px;align-items:flex-start;font-size:14px;cursor:pointer}
 .fuitem.done span{text-decoration:line-through;color:var(--muted)}
 .fuitem em{font-style:normal;font-size:12px;color:var(--accent);font-weight:600;margin-left:6px}
+.hist{display:flex;flex-direction:column;max-height:60vh;overflow:auto;border-top:1px solid var(--rule)}
+.hday{font:600 12px var(--f-mono);letter-spacing:.04em;color:var(--muted);padding:12px 2px 4px;text-transform:uppercase}
+.hrow{display:grid;grid-template-columns:52px 1fr;gap:2px 10px;padding:8px 2px;border-bottom:1px solid var(--rule)}
+.hrow time{font:12px var(--f-mono);color:var(--muted);padding-top:2px}
+.hrow .hwho{font-size:13.5px}
+.hrow .hwho b{font-weight:700}
+.hrow .hdev{font:11px var(--f-mono);color:var(--muted);margin-left:6px}
+.hrow ul{grid-column:2;margin:2px 0 0;padding-left:18px;font-size:12.5px;color:var(--muted)}
+.hrow .ha{display:inline-block;font:700 10.5px var(--f-mono);letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:4px;margin-right:6px;background:var(--rule);color:var(--ink)}
+.hrow .ha.add{background:var(--booked-bg);color:var(--booked)} .hrow .ha.remove{background:#f8d7da;color:#842029}
+.histbar{display:flex;gap:8px}
+.dlgmeta{font-size:12px;color:var(--muted);margin:-4px 0 0}
+.abtn.me{font-weight:700}
 .fuempty{color:var(--muted);font-size:14px}
 .fushow{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
 .daycard .none{color:var(--muted);font-size:13px;padding:4px 2px}
@@ -293,12 +306,14 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   <span class="ab-label">Admin mode</span>
   <span class="ab-msg" id="adminMsg" role="status">Click a block to edit, or drag across slots to set a time range. Apply saves to GitHub.</span>
   <span class="ab-btns">
+    <button class="abtn me" id="meBtn" type="button" title="Who is editing on this device (shown in History). Click to change.">Who?</button>
     <button class="abtn" id="discardBtn" type="button" disabled>Discard</button>
     <button class="abtn primary" id="saveBtn" type="button" disabled>Save</button>
     <button class="abtn" id="vaultBtn" type="button" title="Set the password that lets admins sign in on any device without the GitHub token">Login password</button>
     <button class="abtn" id="pplBtn" type="button" title="Add, rename or remove the people on the calendar">People</button>
     <button class="abtn" id="conBtn" type="button" title="Partner contact book: pick a name in a meeting and the rest fills in">Contacts</button>
     <button class="abtn" id="fuBtn" type="button" title="Every follow-up still open, across all meetings">Follow-ups</button>
+    <button class="abtn" id="histBtn" type="button" title="Who changed what, newest first">History</button>
     <button class="abtn" id="pptBtn" type="button" title="Download the schedule, contacts, follow-ups and Partner DB as LG style PowerPoint slides">Export PPT</button>
     <button class="abtn" id="logoutBtn" type="button" title="Exit and forget the token on this browser">Lock</button>
     <button class="abtn" id="exitBtn" type="button" title="Back to the partner view">Exit</button>
@@ -385,6 +400,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       <button class="btn ghost small" type="button" id="fuAdd">+ Add follow-up</button>
     </div>
     <div class="field"><label for="fNote">Note</label><textarea id="fNote"></textarea></div>
+    <p class="dlgmeta" id="dlgMeta" hidden></p>
     <p class="reqnote"><span class="req">*</span> Required for Booked and Tentatively held: point of contact, email or phone (at least one), and location.</p>
     <p class="dlg-msg" id="dlgMsg" hidden></p>
     <div class="dlg-btns">
@@ -427,6 +443,27 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       <button class="btn ghost" type="button" id="vaultCancel">Cancel</button>
       <button class="btn" type="submit">Save</button>
     </div>
+  </form>
+</dialog>
+
+<dialog id="meDlg">
+  <form id="meForm" method="dialog">
+    <h3>Who is editing?</h3>
+    <p class="when">Everyone signs in with the same password, so pick your name. It is kept on this device and written next to every change you make (see History).</p>
+    <div class="ppl" id="meList"></div>
+    <div class="field"><label for="meName">Or type your name</label><input id="meName" type="text" autocomplete="name"></div>
+    <p class="dlg-msg" id="meMsg" hidden></p>
+    <div class="dlg-btns"><button class="btn" type="submit">Continue</button></div>
+  </form>
+</dialog>
+
+<dialog id="histDlg" class="wide">
+  <form method="dialog">
+    <h3>History</h3>
+    <p class="when">Who changed what, newest first, in your local time. A name is what that person picked on their device; the device tag (browser, system and a code unique to that browser) shows which device made the change.</p>
+    <div class="histbar"><select id="histWho" aria-label="Show changes by"></select></div>
+    <div class="hist" id="histList"></div>
+    <div class="dlg-btns"><button class="btn" type="button" id="histClose">Close</button></div>
   </form>
 </dialog>
 
@@ -508,6 +545,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   var LABEL = {open:'Open', booked:'Booked', hold:'Held', busy:'Unavailable'};
   // People are the calendar's columns (one per person per day). "who" narrows the view to one person (?who=<id>).
   var ALL = '*';   // the merged "Everyone" column
+  var log = [];        // change history (admin only, decrypted): [{t,by,dev,a,mid,what,ch}], oldest first
   var contacts = [];   // partner contact book (admin only, decrypted)
   var vault = null;    // login-password vault as stored (encrypted)
   var exact = {};      // "<person>|<date>T<first slot>" -> [start, end] in minutes (any minute)
@@ -1039,6 +1077,8 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       details=(admin&&pass)? migrate(await decryptDetails(remote.details,pass)) : {};
       var cs=(admin&&pass&&remote.contacts)? await decryptDetails(remote.contacts,pass) : [];
       contacts=Array.isArray(cs)?cs:[];
+      var lg=(admin&&pass&&remote.log)? await decryptDetails(remote.log,pass) : [];
+      log=Array.isArray(lg)?lg:[];
       vault=remote.vault||null;
       exact=remote.exact||{};
       savedSnap=snap();
@@ -1073,6 +1113,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
           :!data.vault?'Unlocked. Press Login password to let admins sign in with a password instead of the GitHub token.'
           :'Click a block to edit, or drag across slots to set a time range. Apply saves to GitHub.');
       await load();
+      showMe(); if(!me()) askMe();
       if(setupMode() && !vault) $('vaultBtn').click();
     }catch(e){
       token=null; store('ces27-admin-token',null); store('ces27-admin-pass',null);
@@ -1109,7 +1150,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   function showTokenFields(show){ $('tokenFields').hidden=!show; $('pwInput').hidden=show; }
   ['pwInput','tokenInput','passInput'].forEach(function(id){ $(id).addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); $('loginBtn').click(); } }); });
   $('logoutBtn').addEventListener('click',function(){
-    token=null; pass=null; admin=false; details={}; contacts=[];
+    token=null; pass=null; admin=false; details={}; contacts=[]; log=[];
     store('ces27-admin-token',null); store('ces27-admin-pass',null); store('ces27-draft',null);
     $('tokenInput').value=''; $('passInput').value=''; $('pwInput').value='';
     $('adminToggle').hidden=false; msg('');
@@ -1142,6 +1183,12 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     });
     if(!people.length) pl.appendChild(el('span','msg','No LG attendees yet. Add them under People.'));
     $('fStart').value=fmt(s); $('fEnd').value=fmt(e); lastStart=s;
+    var hist=(mt&&info.mid)? log.filter(function(x){ return x.mid===info.mid; }) : [], mtxt='';
+    if(hist.length){
+      var h0=hist[0], h1=hist[hist.length-1];
+      mtxt=(h0.a==='add'?'Added':'Changed')+' by '+h0.by+' · '+whenLocal(h0.t)+(hist.length>1?'   ·   Last change by '+h1.by+' · '+whenLocal(h1.t):'');
+    }
+    $('dlgMeta').textContent=mtxt; $('dlgMeta').hidden=!mtxt;
     $('fStatus').value=st;
     $('fCo').value=info.company||''; $('fName').value=info.name||'';
     $('fEmail').value=info.email||''; $('fPhone').value=info.phone||''; $('fAddr').value=info.address||''; $('fNote').value=info.note||'';
@@ -1571,14 +1618,18 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       var sent=snap();  // what this save writes; edits made while it is in flight stay unsaved and go in the next save
       var blob=Object.keys(details).length? await encryptDetails(sorted(details),pass,remote&&remote.details) : null;
       var cblob=contacts.length? await encryptDetails(contacts,pass,(remote&&(remote.contacts||remote.details))) : null;
-      var body={people:people,slots:sorted(slots),details:blob,contacts:cblob,vault:vault,exact:sorted(exact),updated:new Date().toISOString()};
-      var payload={message:'Update CES 2027 bookings',content:textb64(JSON.stringify(body,null,2)+'\n'),branch:C.branch};
+      // what changed since the last save, with who did it, goes into the (encrypted) history
+      var now=new Date().toISOString(), who=me()||'Unknown', dev=deviceName();
+      var newLog=log.concat(changeEntries().map(function(x){ return Object.assign({t:now,by:who,dev:dev},x); })).slice(-3000);
+      var lblob=newLog.length? await encryptDetails(newLog,pass,(remote&&(remote.details||remote.contacts))) : null;
+      var body={people:people,slots:sorted(slots),details:blob,contacts:cblob,vault:vault,exact:sorted(exact),log:lblob,updated:now};
+      var payload={message:'Update CES 2027 bookings ('+who+')',content:textb64(JSON.stringify(body,null,2)+'\n'),branch:C.branch};
       if(sha) payload.sha=sha;
       var r=await fetch(API,{method:'PUT',headers:Object.assign(headers(),{'Content-Type':'application/json'}),body:JSON.stringify(payload)});
       var j=await r.json().catch(function(){return {}});
       saving=false;
       if(r.ok){
-        sha=j.content.sha; remote=body; savedSnap=sent; backupDraft(); render();
+        sha=j.content.sha; remote=body; savedSnap=sent; log=newLog; backupDraft(); render();
         msg(doneMsg||'Saved to GitHub. Partners see Booked when they open or refresh the page; the details stay encrypted.'); doneMsg=null;
       } else if((r.status===409||r.status===422) && !retried){
         // someone saved in between: load theirs, re-apply only my edits on top, save once more
@@ -1592,6 +1643,121 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     if(saveAgain){ saveAgain=false; save(); }
   }
   $('saveBtn').addEventListener('click',function(){ save(); });
+
+  // ---- Who changed what ----
+  // Everyone signs in with the same password, so each device keeps the name its user picked. Browsers do not let a page
+  // read hardware IDs (serial number, MAC, IMEI), so a device is told apart by its browser, system and a random code
+  // made once and kept in this browser's storage (a new code appears if the browser data is cleared or in private mode).
+  function deviceId(){ var d=store('ces27-device'); if(!d){ d=Math.random().toString(36).slice(2,6).toUpperCase(); store('ces27-device',d); } return d; }
+  function deviceName(){
+    var u=navigator.userAgent;
+    var b=/Edg\//.test(u)?'Edge':/OPR\//.test(u)?'Opera':/CriOS|Chrome\//.test(u)?'Chrome':/FxiOS|Firefox\//.test(u)?'Firefox':/Safari\//.test(u)?'Safari':'Browser';
+    var o=/iPhone/.test(u)?'iPhone':(/iPad/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1))?'iPad':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac OS X|Macintosh/.test(u)?'Mac':/Linux/.test(u)?'Linux':'';
+    return b+(o?' · '+o:'')+' · #'+deviceId();
+  }
+  function me(){ return store('ces27-editor')||''; }
+  function showMe(){ $('meBtn').textContent='👤 '+(me()||'Who?'); }
+  function whenLocal(iso){ var d=new Date(iso); return MON[d.getMonth()]+' '+d.getDate()+' '+pad(d.getHours())+':'+pad(d.getMinutes()); }
+  function askMe(){
+    var l=$('meList'), cur=me(); l.textContent='';
+    people.forEach(function(p){
+      var c=el('button','chip',p.name); c.type='button'; c.setAttribute('aria-pressed',p.name===cur?'true':'false');
+      c.addEventListener('click',function(){ [].forEach.call(l.querySelectorAll('.chip'),function(x){ x.setAttribute('aria-pressed','false'); }); c.setAttribute('aria-pressed','true'); $('meName').value=''; });
+      l.appendChild(c);
+    });
+    $('meName').value=(cur && !people.some(function(p){ return p.name===cur; }))?cur:'';
+    $('meMsg').hidden=true; $('meDlg').showModal();
+  }
+  $('meName').addEventListener('input',function(){ if(this.value.trim()) [].forEach.call($('meList').querySelectorAll('.chip'),function(x){ x.setAttribute('aria-pressed','false'); }); });
+  $('meDlg').addEventListener('cancel',function(e){ if(!me()) e.preventDefault(); });   // a name is needed before editing
+  $('meForm').addEventListener('submit',function(e){
+    e.preventDefault();
+    var c=$('meList').querySelector('.chip[aria-pressed="true"]'), n=$('meName').value.trim()||(c?c.textContent:'');
+    if(!n){ var m=$('meMsg'); m.hidden=false; m.textContent='Pick your name or type it.'; return; }
+    store('ces27-editor',n); showMe(); $('meDlg').close();
+  });
+  $('meBtn').addEventListener('click',askMe);
+
+  // Meetings as they are in a saved copy (s=slots, d=details, x=exact), one entry per meeting id.
+  function meetIndex(s,d,x){
+    var idx={};
+    Object.keys(s).forEach(function(k){
+      var info=d[k]||{}, p=k.split('|'), day=p[1].slice(0,10), id=info.mid||('k:'+p[0]+'|'+day+'|'+s[k]);
+      var m=idx[id]||(idx[id]={id:id,day:day,st:s[k],info:info,pp:{},s:1e9,e:0}), t=keyMin(k);
+      m.pp[p[0]]=1; if(t<m.s){ m.s=t; m.fk=k; } m.e=Math.max(m.e,t+STEP);
+    });
+    Object.keys(idx).forEach(function(id){ var m=idx[id], xx=x[m.fk]; m.t0=xx?xx[0]:m.s; m.t1=xx?xx[1]:m.e; m.people=Object.keys(m.pp).sort(); });
+    return idx;
+  }
+  var FIELD_LABEL={company:'Company',name:'Point of contact',email:'Email',phone:'Phone',address:'Location',note:'Note',attendees:'Additional attendees'};
+  function mLabel(m){ var p=parts(m.day); return (m.info.company||LABEL[m.st]||'Meeting')+' · '+p.dow+' '+p.mon+' '+p.day+' '+fmt(m.t0)+'–'+fmt(m.t1); }
+  function pnames(ids){ return ids.map(function(i){ return TRACK[i]||i; }).join(', '); }
+  // Everything that differs from the last saved copy, in words.
+  function changeEntries(){
+    var o=JSON.parse(savedSnap), A=meetIndex(o.s||{},o.d||{},o.x||{}), B=meetIndex(slots,details,exact), out=[];
+    function short(m){ var p=parts(m.day); return p.mon+' '+p.day+' '+fmt(m.t0)+'–'+fmt(m.t1); }
+    Object.keys(B).forEach(function(id){
+      var b=B[id], a=A[id];
+      if(!a){ out.push({a:'add',mid:id,what:mLabel(b),ch:['LG: '+pnames(b.people)]}); return; }
+      var ch=[];
+      if(a.day!==b.day||a.t0!==b.t0||a.t1!==b.t1) ch.push('Time: '+short(a)+' → '+short(b));
+      if(a.st!==b.st) ch.push('Status: '+LABEL[a.st]+' → '+LABEL[b.st]);
+      var add=b.people.filter(function(x){ return a.people.indexOf(x)<0; }), rem=a.people.filter(function(x){ return b.people.indexOf(x)<0; });
+      if(add.length) ch.push('LG added: '+pnames(add));
+      if(rem.length) ch.push('LG removed: '+pnames(rem));
+      Object.keys(FIELD_LABEL).forEach(function(f){
+        if(JSON.stringify(a.info[f]||'')===JSON.stringify(b.info[f]||'')) return;
+        ch.push(f==='company'?'Company: '+(a.info.company||'—')+' → '+(b.info.company||'—'):FIELD_LABEL[f]+' changed');
+      });
+      var fa=a.info.followups||[], fb=b.info.followups||[];
+      fb.forEach(function(f){
+        var g=fa.filter(function(x){ return x.text===f.text; })[0];
+        if(!g) ch.push('Follow-up added: '+f.text);
+        else if(!!g.done!==!!f.done) ch.push((f.done?'Follow-up done: ':'Follow-up reopened: ')+f.text);
+        else if((g.owner||'')!==(f.owner||'')) ch.push('Follow-up owner changed: '+f.text);
+      });
+      fa.forEach(function(g){ if(!fb.some(function(f){ return f.text===g.text; })) ch.push('Follow-up removed: '+g.text); });
+      if(ch.length) out.push({a:'edit',mid:id,what:mLabel(b),ch:ch});
+    });
+    Object.keys(A).forEach(function(id){ if(!B[id]) out.push({a:'remove',mid:id,what:mLabel(A[id]),ch:['LG: '+pnames(A[id].people)]}); });
+    var op=o.p||[], pa=op.map(function(p){ return p.name; }), pb=people.map(function(p){ return p.name; }), pch=[];
+    pb.forEach(function(n){ if(pa.indexOf(n)<0) pch.push('Added: '+n); });
+    pa.forEach(function(n){ if(pb.indexOf(n)<0) pch.push('Removed: '+n); });
+    if(pch.length) out.push({a:'edit',what:'People (LG attendees)',ch:pch});
+    var oc={}, nc={}, cch=[];
+    (o.c||[]).forEach(function(c){ oc[c.id||c.name]=c; }); contacts.forEach(function(c){ nc[c.id||c.name]=c; });
+    Object.keys(nc).forEach(function(k){ if(!oc[k]) cch.push('Added: '+nc[k].name); else if(JSON.stringify(oc[k])!==JSON.stringify(nc[k])) cch.push('Edited: '+nc[k].name); });
+    Object.keys(oc).forEach(function(k){ if(!nc[k]) cch.push('Removed: '+oc[k].name); });
+    if(cch.length) out.push({a:'edit',what:'Contacts',ch:cch.slice(0,30).concat(cch.length>30?['… and '+(cch.length-30)+' more']:[])});
+    if(JSON.stringify(o.v||null)!==JSON.stringify(vault||null)) out.push({a:'edit',what:'Admin login password',ch:[vault?'Set or changed':'Turned off']});
+    return out;
+  }
+  function drawHistory(){
+    var who=$('histWho').value, box=$('histList'), lastDay=''; box.textContent='';
+    var list=log.slice().reverse().filter(function(x){ return !who || x.by===who; });
+    list.forEach(function(x){
+      var d=new Date(x.t), day=DOW[d.getDay()]+' '+MON[d.getMonth()]+' '+d.getDate()+', '+d.getFullYear();
+      if(day!==lastDay){ box.appendChild(el('div','hday',day)); lastDay=day; }
+      var r=el('div','hrow'), w=el('div','hwho');
+      r.appendChild(el('time',null,pad(d.getHours())+':'+pad(d.getMinutes())));
+      w.appendChild(el('span','ha '+x.a,{add:'Added',edit:'Changed',remove:'Removed'}[x.a]||x.a));
+      w.appendChild(el('b',null,x.by)); w.appendChild(document.createTextNode('  '+x.what));
+      if(x.dev) w.appendChild(el('span','hdev',x.dev));
+      r.appendChild(w);
+      if(x.ch && x.ch.length){ var ul=el('ul'); x.ch.forEach(function(c){ ul.appendChild(el('li',null,c)); }); r.appendChild(ul); }
+      box.appendChild(r);
+    });
+    if(!list.length) box.appendChild(el('p','fuempty',log.length?'No changes by this person.':'No changes recorded yet. Every save is recorded from now on.'));
+  }
+  $('histBtn').addEventListener('click',function(){
+    var sel=$('histWho'), names={}; sel.textContent='';
+    log.forEach(function(x){ names[x.by]=(names[x.by]||0)+1; });
+    var o=document.createElement('option'); o.value=''; o.textContent='Everyone ('+log.length+')'; sel.appendChild(o);
+    Object.keys(names).sort().forEach(function(n){ var x=document.createElement('option'); x.value=n; x.textContent=n+' ('+names[n]+')'; sel.appendChild(x); });
+    drawHistory(); $('histDlg').showModal(); $('histClose').focus();
+  });
+  $('histWho').addEventListener('change',drawHistory);
+  $('histClose').addEventListener('click',function(){ $('histDlg').close(); });
 
   // ---- PowerPoint export (admin only). Library is loaded on first click, so partners never download it. ----
   var PPT_LIB='https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js';
