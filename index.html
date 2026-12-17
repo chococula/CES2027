@@ -821,7 +821,8 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       if(info.attendees&&info.attendees.length) b.appendChild(el('span','pp','+ '+info.attendees.map(function(a){return a.name||a.email}).join(', ')));
       if(info.note) b.appendChild(el('span','pp',info.note));
     }
-    var lg=names(mt.people); if(lg) b.appendChild(el('span','lg','LG: '+lg));
+    // LG attendee names stay off the public page
+    var lg=admin?names(mt.people):''; if(lg) b.appendChild(el('span','lg','LG: '+lg));
     if(admin && info.followups && info.followups.length){
       var fo=info.followups.filter(function(f){ return !f.done; }).length;
       b.appendChild(el('span','fu'+(fo?'':' ok'), fo?'⚑ '+fo+' follow-up'+(fo>1?'s':'')+' open':'✓ Follow-ups done'));
