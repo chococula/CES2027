@@ -598,6 +598,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   "branch": "main",
   "file": "slots.json",
   "requestUrl": "https://ces-meeting-request.smarttv-lge.workers.dev",
+  "confirmCc": ["peter.si@lge.com"],
   "tz": "PST (UTC−8)",
   "days": ["2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08", "2027-01-09"],
   "startHour": 7,
@@ -1880,20 +1881,24 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       co+': '+(partnerPeople.length?partnerPeople.join(', '):co),'',
       'Please reply to this email if anything changes.','',
       'Best regards,',me()||'','LG Electronics'].join('\n');
-    cf={info:info,d:d,t0:t0,t1:t1,to:to,subject:subject,body:body,loc:info.address||'',mid:info.mid||newId('m')};
+    // Always copied on confirmations (C.confirmCc), unless already among the partner's addresses.
+    var always=(C.confirmCc||[]).filter(function(e){ return e && !seen[e.toLowerCase()]; });
+    cf={info:info,d:d,t0:t0,t1:t1,to:to,cc:always,subject:subject,body:body,loc:info.address||'',mid:info.mid||newId('m')};
     $('cfWhen').textContent=co+' · '+when;
     $('cfTo').textContent=to.length?to.map(function(a){ return a.name?a.name+' <'+a.email+'>':a.email; }).join(', '):'(no email address in this meeting)';
+    $('cfTo').textContent+=always.length?'  ·  Cc: '+always.join(', '):'';
     var q=function(o){ return Object.keys(o).map(function(k){ return k+'='+encodeURIComponent(o[k]); }).join('&'); };
     // Outlook on the web takes the body as plain text ("<br>" shows literally), so lines are joined with CRLF;
     // if it still shows on one line, the formatted copy on the clipboard fixes it (see copyFormatted).
     var htmlBody=body.split('\n').join('\r\n');
-    $('cfOwa').href='https://outlook.office.com/calendar/0/deeplink/compose?'+q({path:'/calendar/action/compose',rru:'addevent',subject:subject,body:htmlBody,location:cf.loc,startdt:isoLocal(d,t0),enddt:isoLocal(d,t1),to:to.map(function(a){ return a.email; }).join(',')});
+    $('cfOwa').href='https://outlook.office.com/calendar/0/deeplink/compose?'+q({path:'/calendar/action/compose',rru:'addevent',subject:subject,body:htmlBody,location:cf.loc,startdt:isoLocal(d,t0),enddt:isoLocal(d,t1),to:to.map(function(a){ return a.email; }).concat(always).join(',')});
     // Addresses go in as typed ("@" not encoded: some mail apps keep "%40" literally); the requester in To, other
     // attendees in Cc, separated by ";" as Outlook expects.
     function addr(e){ return e.replace(/[^A-Za-z0-9@._+\-]/g,function(c){ return encodeURIComponent(c); }); }
-    var mq={}; if(to.length>1) mq.cc=to.slice(1).map(function(a){ return a.email; }).join(';'); mq.subject=subject; mq.body=body;
+    var ccList=to.slice(1).map(function(a){ return a.email; }).concat(always);
+    var mq={}; if(ccList.length) mq.cc=ccList.join(';'); mq.subject=subject; mq.body=body;
     // Email draft in Outlook on the web (works without a desktop mail app); mailto stays as a fallback link.
-    $('cfMail').href='https://outlook.office.com/mail/deeplink/compose?'+q({to:to.slice(0,1).map(function(a){ return a.email; }).join(''),cc:to.slice(1).map(function(a){ return a.email; }).join(';'),subject:subject,body:htmlBody});
+    $('cfMail').href='https://outlook.office.com/mail/deeplink/compose?'+q({to:to.slice(0,1).map(function(a){ return a.email; }).join(''),cc:ccList.join(';'),subject:subject,body:htmlBody});
     $('cfMailApp').href='mailto:'+(to.length?addr(to[0].email):'')+'?'+Object.keys(mq).map(function(k){ return k+'='+(k==='cc'?mq.cc.split(';').map(addr).join(';'):encodeURIComponent(mq[k])); }).join('&');
     $('cfText').textContent='Subject: '+subject+'\n\n'+body;
     var m=$('cfMsg'); m.hidden=true;
@@ -1907,6 +1912,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       'UID:'+cf.mid+'@ces2027','DTSTAMP:'+now,'DTSTART:'+icsUtc(cf.d,cf.t0),'DTEND:'+icsUtc(cf.d,cf.t1),
       'SUMMARY:'+esc(cf.subject.replace(/^Confirmed: /,'')),'LOCATION:'+esc(cf.loc),'DESCRIPTION:'+esc(cf.body)];
     cf.to.forEach(function(a){ L.push('ATTENDEE;CN='+esc(a.name||a.email)+';ROLE=REQ-PARTICIPANT;RSVP=TRUE:mailto:'+a.email); });
+    (cf.cc||[]).forEach(function(e){ L.push('ATTENDEE;CN='+esc(e)+';ROLE=OPT-PARTICIPANT;RSVP=TRUE:mailto:'+e); });
     L.push('END:VEVENT','END:VCALENDAR');
     return L.map(fold).join('\r\n')+'\r\n';
   }
