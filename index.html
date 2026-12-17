@@ -138,10 +138,13 @@ body.moving,body.moving *{cursor:grabbing!important;user-select:none}
 .slot.busy{background:var(--busy-bg);color:var(--busy);cursor:default}
 .slot.busy .t{text-decoration:line-through}
 .slot.open:hover{box-shadow:inset 0 0 0 2px var(--open)}
-/* the narrow "+" lane beside a busy day: faint until hovered */
-.slot.open.addover{background:transparent;box-shadow:none;align-items:center;justify-content:center;opacity:.35}
-.slot.open.addover .t{font-size:15px;font-weight:700}
-.slot.open.addover:hover,.slot.open.addover:focus-visible,.slot.open.addover.sel,.slot.open.addover.droptarget{opacity:1;box-shadow:inset 0 0 0 2px var(--open)}
+/* "+" on a meeting: add another one at the same time (appears on hover / keyboard focus) */
+.cell{position:relative}
+.overadd{position:absolute;top:6px;right:8px;width:22px;height:22px;border-radius:50%;border:0;padding:0;
+  background:var(--open);color:#fff;font:700 15px/22px system-ui,sans-serif;cursor:pointer;opacity:0;transition:opacity .12s}
+.cell:hover .overadd,.overadd:focus-visible{opacity:1}
+body.moving .overadd,body.dragging .overadd{display:none}
+@media (hover:none){.overadd{opacity:.85}}
 .slot.picked{box-shadow:inset 0 0 0 2.5px var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--sheet));color:var(--accent)}
 .admin .slot{cursor:pointer}
 .admin .slot:hover{box-shadow:inset 0 0 0 2px var(--accent)}
@@ -688,15 +691,22 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     return b;
   }
   // A free half-hour in one lane: partners click or drag to pick a window; admins click or drag to add a meeting.
-  function openBtn(d,lane,m,spare){
+  // Admin: small "+" on a meeting (shown on hover) adds another meeting at the same time. Only then does the day split.
+  function overBtn(mt){
+    var b=el('button','overadd','+'); b.type='button';
+    b.title='Add another meeting at '+fmt(mt.t0)+' (overlapping)';
+    b.setAttribute('aria-label','Add an overlapping meeting at '+fmt(mt.t0));
+    b.addEventListener('click',function(ev){ ev.stopPropagation(); openEditor(mt.d,mt.t0,mt.t1,null); });
+    return b;
+  }
+  function openBtn(d,lane,m){
     var t='L'+lane, sel=inPick(t,d,m);
-    var b=el('button','slot open'+(sel?' picked':'')+(spare?' addover':''));
+    var b=el('button','slot open'+(sel?' picked':''));
     b.type='button'; b.id='slot-'+t+'-'+d+'T'+fmt(m);
     b.dataset.t=t; b.dataset.d=d; b.dataset.s=m; b.dataset.e=m+STEP;
-    b.appendChild(el('span','t',spare?'+':(sel?'✓ ':'')+fmt(m)));
-    if(spare) b.title='Add a meeting at '+fmt(m)+' (it can overlap others)';
+    b.appendChild(el('span','t',(sel?'✓ ':'')+fmt(m)));
     var p=parts(d);
-    b.setAttribute('aria-label',p.dow+' '+p.mon+' '+p.day+', '+fmt(m)+' to '+fmt(m+STEP)+', '+(spare?'add an overlapping meeting':sel?'selected':admin?'free, add a meeting':'open'));
+    b.setAttribute('aria-label',p.dow+' '+p.mon+' '+p.day+', '+fmt(m)+' to '+fmt(m+STEP)+', '+(sel?'selected':admin?'free, add a meeting':'open'));
     b.addEventListener('pointerdown',startDrag);
     b.addEventListener('click',function(){ if(Date.now()-lastPointer<400) return; activate(t,d,m,m+STEP); });
     return b;
@@ -853,17 +863,15 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     var days=C.days.map(function(d){ return {d:d,M:meetingsOn(d)}; });
     var col=2, cols=['56px'];
     days.forEach(function(x){
-      // admin: a narrow extra lane beside a day with meetings, to add one that overlaps (double booking)
-      x.spare=admin && x.M.list.length>0;
-      x.c0=col; col+=x.M.lanes+(x.spare?1:0);
+      x.c0=col; col+=x.M.lanes;
       var w=Math.max(admin?120:72, Math.round((admin?170:110)/x.M.lanes));
-      cols.push('repeat('+x.M.lanes+',minmax('+w+'px,1fr))'+(x.spare?' minmax(34px,.25fr)':''));
+      cols.push('repeat('+x.M.lanes+',minmax('+w+'px,1fr))');
     });
     board.style.gridTemplateColumns=cols.join(' ');
     board.style.gridTemplateRows='auto auto repeat('+hours.length+', minmax('+(admin?34:28)+'px, auto))';
     board.appendChild(place(el('div','corner r1'),'1 / span 2','1'));
     days.forEach(function(x){
-      var span=x.c0+' / span '+(x.M.lanes+(x.spare?1:0)), h=dayHead(x.d,' r1 first');
+      var span=x.c0+' / span '+x.M.lanes, h=dayHead(x.d,' r1 first');
       if(admin){ var add=el('button','dayadd','+ New'); add.type='button'; add.setAttribute('aria-label','New meeting on '+parts(x.d).mon+' '+parts(x.d).day); add.addEventListener('click',function(){ newMeetingAt(x.d); }); h.appendChild(add); }
       board.appendChild(place(h,'1',span));
       var n=x.M.list.length, th=el('div','trackhead first'); th.appendChild(el('span','cnt',n?n+' meeting'+(n>1?'s':''):'No meetings'));
@@ -882,6 +890,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
         var edge=l===0?' first':' second';
         mine.forEach(function(mt){
           var c=el('div','cell'+(mt.s%60?' half':'')+edge+band(mt.s)); c.appendChild(meetBtn(mt,''));
+          if(admin) c.appendChild(overBtn(mt));
           board.appendChild(place(c,(3+(mt.s-hours[0])/STEP)+' / span '+((mt.e-mt.s)/STEP),String(x.c0+l)));
         });
         hours.forEach(function(m){
@@ -890,10 +899,6 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
           board.appendChild(place(c,String(3+(m-hours[0])/STEP),String(x.c0+l)));
         });
       }
-      if(x.spare) hours.forEach(function(m){
-        var c=el('div','cell spare'+(m%60?' half':'')+' second'+band(m)); c.appendChild(openBtn(x.d,x.M.lanes,m,true));
-        board.appendChild(place(c,String(3+(m-hours[0])/STEP),String(x.c0+x.M.lanes)));
-      });
       // phone: one card per day listing its meetings
       var card=el('div','daycard'), hd=dayHead(x.d), list=el('div','list');
       if(admin){ var add=el('button','dayadd','+ New'); add.type='button'; add.addEventListener('click',function(){ newMeetingAt(x.d); }); hd.appendChild(add); }
