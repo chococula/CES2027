@@ -138,6 +138,16 @@ body.moving,body.moving *{cursor:grabbing!important;user-select:none}
 .slot.busy{background:var(--busy-bg);color:var(--busy);cursor:default}
 .slot.busy .t{text-decoration:line-through}
 .slot.open:hover{box-shadow:inset 0 0 0 2px var(--open)}
+/* time picker in the editor */
+.tpick{position:relative}
+.tpick input{width:100%;padding-right:30px;box-sizing:border-box}
+.tbtn{position:absolute;right:2px;top:2px;bottom:2px;width:28px;border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:12px}
+.tmenu{position:absolute;top:100%;left:0;right:0;z-index:30;margin-top:4px;max-height:232px;overflow:auto;background:var(--sheet);
+  border:1px solid var(--rule-strong);border-radius:8px;box-shadow:0 10px 28px rgba(0,0,0,.18);padding:4px}
+.topt{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:6px;cursor:pointer;font-variant-numeric:tabular-nums;color:var(--ink)}
+.topt em{font-style:normal;color:var(--muted);font-size:12px}
+.topt:hover{background:var(--open-bg)}
+.topt.cur{background:var(--accent);color:#fff} .topt.cur em{color:#fff}
 /* "+" on a meeting: add another one at the same time (appears on hover / keyboard focus) */
 .cell{position:relative}
 .overadd{position:absolute;top:6px;right:8px;width:22px;height:22px;border-radius:50%;border:0;padding:0;
@@ -344,9 +354,8 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       <div class="ppl" id="pplList"></div>
     </div>
     <div class="grid2">
-      <div class="field"><label for="fStart">Starts</label><input id="fStart" type="text" inputmode="numeric" list="tList" autocomplete="off" placeholder="HH:MM"></div>
-      <div class="field"><label for="fEnd">Ends</label><input id="fEnd" type="text" inputmode="numeric" list="tList" autocomplete="off" placeholder="HH:MM"></div>
-      <datalist id="tList"></datalist>
+      <div class="field"><label for="fStart">Starts</label><div class="tpick"><input id="fStart" type="text" inputmode="numeric" autocomplete="off" placeholder="HH:MM" role="combobox" aria-expanded="false" aria-controls="fStartMenu"><button type="button" class="tbtn" tabindex="-1" aria-label="Show start times">▾</button><div class="tmenu" id="fStartMenu" role="listbox" hidden></div></div></div>
+      <div class="field"><label for="fEnd">Ends</label><div class="tpick"><input id="fEnd" type="text" inputmode="numeric" autocomplete="off" placeholder="HH:MM" role="combobox" aria-expanded="false" aria-controls="fEndMenu"><button type="button" class="tbtn" tabindex="-1" aria-label="Show end times">▾</button><div class="tmenu" id="fEndMenu" role="listbox" hidden></div></div></div>
     </div>
     <div class="field"><label for="fPick">Saved contact</label><select id="fPick"><option value="">Pick a saved contact to fill in the details…</option></select></div>
     <div class="field"><label for="fCo">Company</label><input id="fCo" type="text" autocomplete="off" list="coList" placeholder="Type or pick a saved partner"><datalist id="coList"></datalist></div>
@@ -712,14 +721,62 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     return b;
   }
   // Times are picked from the half-hour list or typed: "10:05", "1005", "10.05" and "10" all work.
+  var lastStart=NaN;   // start time when the editor opened or last changed, to keep the length when it moves
   function parseHM(v){
     v=(v||'').trim(); var m=/^(\d{1,2})[:.\s]?(\d{2})$/.exec(v) || /^(\d{1,2})$/.exec(v);
     if(!m) return NaN; var h=Number(m[1]), mi=Number(m[2]||0);
     return (h>24||mi>59)? NaN : h*60+mi;
   }
   (function(){
-    var l=$('tList'); hours.concat([C.endHour*60]).forEach(function(m){ var o=document.createElement('option'); o.value=fmt(m); l.appendChild(o); });
-    ['fStart','fEnd'].forEach(function(id){ $(id).addEventListener('change',function(){ var v=parseHM(this.value); if(!isNaN(v)) this.value=fmt(v); }); });
+    // Time picker: the whole half-hour list opens whatever is typed (a datalist would only offer the current value);
+    // any minute can still be typed. Changing the start keeps the meeting's length; the end list shows durations.
+    var TIMES=hours.concat([C.endHour*60]);
+    function dur(n){ return n<60?n+' min':hrs(n).replace('h',' hr'+(n>60?'s':'')); }
+    ['fStart','fEnd'].forEach(function(id){
+      var inp=$(id), box=inp.parentNode, menu=box.querySelector('.tmenu'), btn=box.querySelector('.tbtn'), isEnd=id==='fEnd';
+      function choices(){
+        var lo=parseHM($('fStart').value);
+        return TIMES.filter(function(m){ return isEnd ? (isNaN(lo) || m>lo) : m<C.endHour*60; });
+      }
+      function draw(){
+        var cur=parseHM(inp.value), lo=parseHM($('fStart').value); menu.textContent='';
+        choices().forEach(function(m){
+          var o=el('div','topt'+(m===cur?' cur':'')); o.setAttribute('role','option'); o.setAttribute('aria-selected',m===cur?'true':'false');
+          o.appendChild(el('span',null,fmt(m)));
+          if(isEnd && !isNaN(lo)) o.appendChild(el('em',null,dur(m-lo)));
+          o.addEventListener('mousedown',function(e){ e.preventDefault(); pick(m); close(); });
+          menu.appendChild(o);
+        });
+        var c=menu.querySelector('.cur');
+        if(c) menu.scrollTop=c.offsetTop-menu.clientHeight/2+c.offsetHeight/2;
+      }
+      function open(){ if(!menu.hidden) return; document.querySelectorAll('.tmenu').forEach(function(x){ x.hidden=true; }); menu.hidden=false; inp.setAttribute('aria-expanded','true'); draw(); }
+      function close(){ menu.hidden=true; inp.setAttribute('aria-expanded','false'); }
+      function pick(m){ inp.value=fmt(m); inp.dispatchEvent(new Event('change')); if(!menu.hidden) draw(); }
+      inp.addEventListener('focus',open);
+      inp.addEventListener('click',open);
+      inp.addEventListener('blur',function(){ setTimeout(close,120); });
+      btn.addEventListener('mousedown',function(e){ e.preventDefault(); if(menu.hidden){ inp.focus(); open(); } else close(); });
+      inp.addEventListener('keydown',function(e){
+        if(e.key==='ArrowDown' || e.key==='ArrowUp'){
+          e.preventDefault(); open();
+          var list=choices(), cur=parseHM(inp.value), i;
+          if(e.key==='ArrowDown'){ i=list.findIndex(function(m){ return isNaN(cur) || m>cur; }); if(i<0) i=list.length-1; }
+          else { i=-1; list.forEach(function(m,j){ if(!isNaN(cur) && m<cur) i=j; }); if(i<0) i=0; }
+          if(list[i]!=null) pick(list[i]);
+        } else if(e.key==='Escape' && !menu.hidden){ e.preventDefault(); e.stopPropagation(); close(); }
+        else if(e.key==='Enter' && !menu.hidden){ close(); }
+      });
+      inp.addEventListener('change',function(){
+        var v=parseHM(this.value); if(isNaN(v)) return; this.value=fmt(v);
+        if(!isEnd){
+          // keep the length: 10:00–11:00 moved to 10:30 becomes 10:30–11:30
+          var e0=parseHM($('fEnd').value);
+          if(!isNaN(lastStart) && !isNaN(e0) && e0>lastStart){ $('fEnd').value=fmt(Math.min(C.endHour*60, e0+(v-lastStart))); }
+          lastStart=v;
+        }
+      });
+    });
   })();
   // Exact times of a run of slots starting at key k (falls back to the slot bounds).
   function exactOf(k,s0,e0){ var x=exact[k]; return (x && x[0]>=s0 && x[1]<=e0 && x[1]>x[0])? x : [s0,e0]; }
@@ -1059,7 +1116,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       pl.appendChild(c);
     });
     if(!people.length) pl.appendChild(el('span','msg','No LG attendees yet. Add them under People.'));
-    $('fStart').value=fmt(s); $('fEnd').value=fmt(e);
+    $('fStart').value=fmt(s); $('fEnd').value=fmt(e); lastStart=s;
     $('fStatus').value=st;
     $('fCo').value=info.company||''; $('fName').value=info.name||'';
     $('fEmail').value=info.email||''; $('fPhone').value=info.phone||''; $('fAddr').value=info.address||''; $('fNote').value=info.note||'';
