@@ -72,6 +72,7 @@ h1{font-size:clamp(28px,4.4vw,40px);line-height:1.1;font-weight:700;letter-spaci
 .total .tk.qa,.trackhead .tk.qa{color:var(--qa)}
 .total .tk.dev,.trackhead .tk.dev{color:var(--dev)}
 .legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--muted);align-items:center}
+body:not(.admin) .legend .adminonly{display:none}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .lg-open{background:var(--open-bg);box-shadow:inset 0 0 0 1.5px var(--open)}
 .lg-booked{background:var(--booked-bg);box-shadow:inset 0 0 0 1.5px var(--booked)}
@@ -292,6 +293,13 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
 .slot.req:disabled{cursor:default}
 .slot .rq{font:700 10px var(--f-mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);margin-bottom:2px}
 .panel #reqOpen{margin-top:10px}
+.cfto{margin:0;font-size:14px;word-break:break-word}
+.cfnote{margin:0;font-size:13px;color:var(--open);font-weight:600}
+.cfbtns{display:flex;flex-wrap:wrap;gap:8px}
+.cfbtns a.btn{text-decoration:none}
+.cfprev summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--accent)}
+.cfprev pre{white-space:pre-wrap;font:12.5px/1.45 var(--f-mono);background:var(--ground);border:1px solid var(--rule);border-radius:8px;padding:10px;margin:8px 0 0;max-height:240px;overflow:auto}
+.btn.cfopen{margin-right:auto}
 .reqwhen{margin:0;padding:9px 0;font-weight:700;font-size:14px}
 .hint{font-size:12.5px;color:var(--muted);margin:-6px 0 0}
 .btn.danger{color:#b42318;box-shadow:inset 0 0 0 1px #f0b4ae;margin-right:auto}
@@ -363,7 +371,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     <span><i class="lg-am"></i>Morning 7–12</span>
     <span><i class="lg-pm"></i>Afternoon 12–5</span>
     <span><i class="lg-eve"></i>Evening 5–9</span>
-    <span><i class="lg-req"></i>Requested</span>
+    <span class="adminonly"><i class="lg-req"></i>Requested</span>
     <span class="status" id="loadStatus">Loading latest bookings…</span>
   </div>
   <div class="board-scroll"><div class="board" id="board"></div></div>
@@ -417,6 +425,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     <p class="dlg-msg" id="dlgMsg" hidden></p>
     <div class="dlg-btns">
       <button class="btn ghost danger" type="button" id="dlgDecline" hidden>Decline request</button>
+      <button class="btn ghost cfopen" type="button" id="dlgConfirm" hidden title="Send the partner a confirmation from your own Outlook">Send confirmation…</button>
       <button class="btn ghost" type="button" id="dlgCancel">Cancel</button>
       <button class="btn" type="submit" id="dlgApply">Apply</button>
     </div>
@@ -456,6 +465,24 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       <button class="btn ghost" type="button" id="vaultCancel">Cancel</button>
       <button class="btn" type="submit">Save</button>
     </div>
+  </form>
+</dialog>
+
+<dialog id="cfDlg">
+  <form method="dialog">
+    <h3>Send confirmation</h3>
+    <p class="when" id="cfWhen"></p>
+    <div class="field"><label>To</label><p class="cfto" id="cfTo"></p></div>
+    <div class="cfbtns">
+      <a class="btn" id="cfOwa" target="_blank" rel="noopener">Outlook invite</a>
+      <button class="btn ghost" type="button" id="cfIcs">Invite file (.ics)</button>
+      <a class="btn ghost" id="cfMail">Email draft</a>
+      <button class="btn ghost" type="button" id="cfCopy">Copy text</button>
+    </div>
+    <p class="hint"><b>Outlook invite</b> opens a new meeting in Outlook on the web with the partner, time, place and message filled in. <b>Invite file</b> does the same in desktop Outlook (open the file). <b>Email draft</b> opens a confirmation email in your mail app. Everything goes out from your own lge.com address after you check it and press Send.</p>
+    <details class="cfprev"><summary>Message</summary><pre id="cfText"></pre></details>
+    <p class="cfnote" id="cfMsg" role="status" hidden></p>
+    <div class="dlg-btns"><button class="btn" type="button" id="cfClose">Done</button></div>
   </form>
 </dialog>
 
@@ -754,7 +781,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       });
     });
     if(who) list=list.filter(function(mt){ return mt.people.indexOf(who)>=0; });
-    requests.forEach(function(r){
+    if(admin) requests.forEach(function(r){   // partners never see requests, not even that a time was asked for
       if(r.d!==d) return;
       var cs=Math.floor(r.s/STEP)*STEP, ce=Math.ceil(r.e/STEP)*STEP;
       list.push({d:d,s:Math.max(hours[0],cs),e:Math.min(C.endHour*60,ce),t0:r.s,t1:r.e,st:'req',info:admin?(reqInfo[r.id]||{}):null,people:[],keys:[],req:r});
@@ -1238,6 +1265,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     var group=mt?mt.people.slice():(who?[who]:[]);
     editing={d:d,s:s,e:e,old:mt?mt.keys.slice():[],mid:(mt&&info.mid)||null}; clashWarned=false;
     $('dlgDecline').hidden=true;
+    $('dlgConfirm').hidden=!(mt && isMeeting(st) && (info.email || (info.attendees||[]).some(function(a){ return a.email; })));
     var p=parts(d);
     $('dlgTitle').textContent=mt?'Edit meeting':'New meeting'; $('dlgWhen').textContent=p.dow+' '+p.mon+' '+p.day+' · '+C.tz;
     var pl=$('pplList'); pl.textContent='';
@@ -1471,6 +1499,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     if(E.req && st!=='open'){ reqApproved[E.req]=true; requests=requests.filter(function(r){ return r.id!==E.req; }); doneMsg='Request approved and booked. Let the partner know by email.'; }
     $('dlg').close(); render();
     if(isMeeting(st)) learnContacts(info);
+    if(E.req && isMeeting(st)) openConfirm(info,E.d,ns,ne,sel.map(function(p){ return TRACK[p]; }));
     save();  // every Apply is written to GitHub straight away
   });
 
@@ -1802,7 +1831,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       if(!r.ok){ reqMsg(j.error||'The request could not be sent. Please try again.'); $('reqSend').disabled=false; return; }
       $('reqDlg').close(); $('reqForm').reset(); $('rAttList').textContent=''; picked=null;
       await load();
-      $('pickText').textContent='Thank you. Your request was sent; it shows as Requested on the calendar until we confirm by email.';
+      $('pickText').textContent='Thank you. Your request was sent. We will confirm by email.';
     }catch(err){ reqMsg('No connection. Please try again.'); $('reqSend').disabled=false; }
   });
   // Admin: a request opens the editor filled in with the partner's details; Apply books it, Decline removes it.
@@ -1826,6 +1855,70 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     var r=requests.slice().sort(function(a,b){ return (a.d+fmt(a.s)).localeCompare(b.d+fmt(b.s)); })[0]; if(!r) return;
     var mt=meetingsOn(r.d).list.filter(function(x){ return x.req && x.req.id===r.id; })[0];
     if(mt) openRequestEditor(mt);
+  });
+
+  // ---- Confirmation to the partner (sent from the admin's own Outlook / mail app) ----
+  var TZ_OFF=-8*60;   // CES week is PST (UTC-8)
+  var cf=null;
+  function longDay(d){ var p=d.split('-').map(Number), dt=new Date(Date.UTC(p[0],p[1]-1,p[2])); return ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][dt.getUTCDay()]+', '+['January','February','March','April','May','June','July','August','September','October','November','December'][p[1]-1]+' '+p[2]+', '+p[0]; }
+  function isoLocal(d,m){ return d+'T'+fmt(m)+':00-08:00'; }
+  function icsUtc(d,m){ var p=d.split('-').map(Number), t=new Date(Date.UTC(p[0],p[1]-1,p[2],0,m-TZ_OFF)); return t.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,''); }
+  function openConfirm(info,d,t0,t1,lg){
+    var p=parts(d), to=[], seen={};
+    [{name:info.name,email:info.email}].concat(info.attendees||[]).forEach(function(a){ var e=(a.email||'').trim(); if(e && !seen[e.toLowerCase()]){ seen[e.toLowerCase()]=1; to.push({name:a.name||'',email:e}); } });
+    var co=info.company||'your company', when=p.dow+' '+p.mon+' '+p.day+' '+fmt(t0)+'–'+fmt(t1)+' PST';
+    var partnerPeople=[info.name].concat((info.attendees||[]).map(function(a){ return a.name; })).filter(Boolean);
+    var subject='Confirmed: LG Electronics × '+co+' — '+when+' (CES 2027)';
+    var body=['Dear '+(info.name||'all')+',','',
+      'Thank you for your request. Our meeting at CES 2027 is confirmed:','',
+      'Date: '+longDay(d),
+      'Time: '+fmt(t0)+'–'+fmt(t1)+' PST (Las Vegas time)',
+      'Location: '+(info.address||'to be confirmed'),
+      'LG Electronics: '+(lg.length?lg.join(', '):'LG Electronics R&D'),
+      co+': '+(partnerPeople.length?partnerPeople.join(', '):co),'',
+      'Please reply to this email if anything changes.','',
+      'Best regards,',me()||'','LG Electronics'].join('\n');
+    cf={info:info,d:d,t0:t0,t1:t1,to:to,subject:subject,body:body,loc:info.address||'',mid:info.mid||newId('m')};
+    $('cfWhen').textContent=co+' · '+when;
+    $('cfTo').textContent=to.length?to.map(function(a){ return a.name?a.name+' <'+a.email+'>':a.email; }).join(', '):'(no email address in this meeting)';
+    var q=function(o){ return Object.keys(o).map(function(k){ return k+'='+encodeURIComponent(o[k]); }).join('&'); };
+    $('cfOwa').href='https://outlook.office.com/calendar/0/deeplink/compose?'+q({path:'/calendar/action/compose',rru:'addevent',subject:subject,body:body,location:cf.loc,startdt:isoLocal(d,t0),enddt:isoLocal(d,t1),to:to.map(function(a){ return a.email; }).join(',')});
+    $('cfMail').href='mailto:'+to.map(function(a){ return encodeURIComponent(a.email); }).join(',')+'?'+q({subject:subject,body:body}).replace(/\+/g,'%20');
+    $('cfText').textContent='Subject: '+subject+'\n\n'+body;
+    var m=$('cfMsg'); m.hidden=true;
+    $('cfDlg').showModal();
+  }
+  function icsText(){
+    function esc(v){ return String(v||'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n'); }
+    function fold(l){ var out=[]; while(l.length>73){ out.push(l.slice(0,73)); l=' '+l.slice(73); } out.push(l); return out.join('\r\n'); }
+    var now=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+    var L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//LG Electronics//CES 2027 Partner Meetings//EN','CALSCALE:GREGORIAN','BEGIN:VEVENT',
+      'UID:'+cf.mid+'@ces2027','DTSTAMP:'+now,'DTSTART:'+icsUtc(cf.d,cf.t0),'DTEND:'+icsUtc(cf.d,cf.t1),
+      'SUMMARY:'+esc(cf.subject.replace(/^Confirmed: /,'')),'LOCATION:'+esc(cf.loc),'DESCRIPTION:'+esc(cf.body)];
+    cf.to.forEach(function(a){ L.push('ATTENDEE;CN='+esc(a.name||a.email)+';ROLE=REQ-PARTICIPANT;RSVP=TRUE:mailto:'+a.email); });
+    L.push('END:VEVENT','END:VCALENDAR');
+    return L.map(fold).join('\r\n')+'\r\n';
+  }
+  $('cfIcs').addEventListener('click',function(){
+    if(!cf) return;
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([icsText()],{type:'text/calendar;charset=utf-8'}));
+    a.download='CES2027_'+(cf.info.company||'meeting').replace(/[^\w-]+/g,'_')+'_'+cf.d+'_'+fmt(cf.t0).replace(':','')+'.ics';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(a.href); },2000);
+    var m=$('cfMsg'); m.hidden=false; m.textContent='Downloaded. Open the file: Outlook shows the meeting with the partner as attendees. Check it and press Send.';
+  });
+  $('cfCopy').addEventListener('click',async function(){
+    if(!cf) return; var m=$('cfMsg');
+    try{ await navigator.clipboard.writeText('Subject: '+cf.subject+'\n\n'+cf.body); m.textContent='Copied.'; }catch(e){ m.textContent='Copy failed. Select the text under Message and copy it.'; }
+    m.hidden=false;
+  });
+  $('cfClose').addEventListener('click',function(){ $('cfDlg').close(); });
+  $('dlgConfirm').addEventListener('click',function(){
+    var ns=parseHM($('fStart').value), ne=parseHM($('fEnd').value), info=formInfo();
+    info.mid=editing&&editing.mid;
+    var lg=[].filter.call($('pplList').querySelectorAll('.chip'),function(c){ return c.getAttribute('aria-pressed')==='true'; }).map(function(c){ return c.textContent; });
+    if(isNaN(ns)||isNaN(ne)){ dlgError('Enter a start and an end time.'); return; }
+    openConfirm(info,editing.d,ns,ne,lg);
   });
 
   // ---- Who changed what ----
