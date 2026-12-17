@@ -1917,7 +1917,25 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(a.href); },2000);
     var m=$('cfMsg'); m.hidden=false; m.textContent='Downloaded. Open the file in Outlook and press Send — until then nothing is sent.';
   });
-  ['cfOwa','cfMail','cfMailApp'].forEach(function(id){ $(id).addEventListener('click',function(){ var m=$('cfMsg'); m.hidden=false; m.textContent=(id==='cfOwa'?'The invite opened in Outlook (new tab).':id==='cfMail'?'The email opened in Outlook (new tab).':'Your mail app should open the draft.')+' Press Send there — until then nothing is sent.'; }); });
+  // Outlook on the web may still show the prefilled message on one line, so the formatted message (HTML + plain
+  // text) also goes to the clipboard: pasting it over the body restores the line breaks.
+  function copyFormatted(){
+    if(!cf) return Promise.reject();
+    var esc=function(t){ return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+    var html='<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt">'+cf.body.split('\n').map(function(l){ return l?esc(l):'&nbsp;'; }).map(function(l){ return '<div>'+l+'</div>'; }).join('')+'</div>';
+    try{
+      if(window.ClipboardItem&&navigator.clipboard.write) return navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([cf.body],{type:'text/plain'})})]);
+    }catch(e){}
+    return navigator.clipboard.writeText(cf.body);
+  }
+  ['cfOwa','cfMail','cfMailApp'].forEach(function(id){ $(id).addEventListener('click',function(){
+    var m=$('cfMsg'); m.hidden=false;
+    var head=id==='cfOwa'?'The invite opened in Outlook (new tab).':id==='cfMail'?'The email opened in Outlook (new tab).':'Your mail app should open the draft.';
+    m.textContent=head+' Press Send there — until then nothing is sent.';
+    copyFormatted().then(function(){
+      m.textContent=head+' If the message shows on one line: click in the message, press Ctrl+A, then Ctrl+V (the formatted message is copied). Then press Send — until then nothing is sent.';
+    },function(){});
+  }); });
   $('cfCopy').addEventListener('click',async function(){
     if(!cf) return; var m=$('cfMsg');
     try{ await navigator.clipboard.writeText('Subject: '+cf.subject+'\n\n'+cf.body); m.textContent='Copied.'; }catch(e){ m.textContent='Copy failed. Select the text under Message and copy it.'; }
