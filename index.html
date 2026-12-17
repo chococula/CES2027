@@ -207,6 +207,8 @@ dialog .when{font-family:var(--f-mono);font-size:13px;color:var(--muted);margin:
 .admin .slot.incomplete{box-shadow:inset 0 0 0 2px var(--danger)}
 .slot .miss{font-size:11px;font-weight:600;color:var(--danger);margin-top:2px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid2 > *{min-width:0}
+.field > input,.field > select,.field > textarea{width:100%;box-sizing:border-box}
 textarea{resize:vertical;min-height:60px}
 .dlg-btns{display:flex;justify-content:flex-end;gap:8px}
 .pptsec{border:0;padding:0;margin:0 0 12px;display:flex;flex-direction:column;gap:2px}
@@ -290,6 +292,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
 .slot.req:disabled{cursor:default}
 .slot .rq{font:700 10px var(--f-mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);margin-bottom:2px}
 .panel #reqOpen{margin-top:10px}
+.reqwhen{margin:0;padding:9px 0;font-weight:700;font-size:14px}
 .hint{font-size:12.5px;color:var(--muted);margin:-6px 0 0}
 .btn.danger{color:#b42318;box-shadow:inset 0 0 0 1px #f0b4ae;margin-right:auto}
 .legend .lg-req{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--accent) 18%,var(--sheet)) 0 3px,var(--sheet) 3px 6px);box-shadow:inset 0 0 0 1px var(--accent)}
@@ -459,7 +462,10 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
 <dialog id="reqDlg">
   <form id="reqForm" method="dialog">
     <h3>Request a meeting</h3>
-    <p class="when" id="reqWhen"></p>
+    <div class="grid2">
+      <div class="field"><label>When</label><p class="reqwhen" id="reqWhen"></p></div>
+      <div class="field"><label for="rEnd">Until</label><select id="rEnd"></select></div>
+    </div>
     <p class="hint">Your details are encrypted in this browser; only the LG team can read them. We confirm by email.</p>
     <div class="field"><label for="rCo">Company <span class="req" aria-hidden="true">*</span></label><input id="rCo" type="text" autocomplete="organization" required></div>
     <div class="field"><label for="rName">Your name <span class="req" aria-hidden="true">*</span></label><input id="rName" type="text" autocomplete="name" required></div>
@@ -468,7 +474,10 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       <div class="field"><label for="rPhone">Phone</label><input id="rPhone" type="tel" autocomplete="tel"></div>
     </div>
     <div class="field"><label for="rAddr">Preferred place</label><input id="rAddr" type="text" placeholder="Booth, hotel suite, meeting room or video link"></div>
-    <div class="field"><label for="rAtt">Other attendees</label><textarea id="rAtt" rows="2" placeholder="One per line: name, email"></textarea></div>
+    <div class="field"><label id="rAttLabel">Other attendees</label>
+      <div class="attlist" id="rAttList" role="group" aria-labelledby="rAttLabel"></div>
+      <button class="btn ghost small" type="button" id="rAttAdd">+ Add attendee</button>
+    </div>
     <div class="field"><label for="rNote">Topic</label><textarea id="rNote" rows="3" placeholder="What would you like to discuss?"></textarea></div>
     <p class="dlg-msg" id="reqMsg" hidden></p>
     <div class="dlg-btns">
@@ -829,11 +838,11 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     if(!m) return NaN; var h=Number(m[1]), mi=Number(m[2]||0);
     return (h>24||mi>59)? NaN : h*60+mi;
   }
+  function dur(n){ return n<60?n+' min':hrs(n).replace('h',' hr'+(n>60?'s':'')); }   // 30 min, 1 hr, 1.5 hrs
   (function(){
     // Time picker: the whole half-hour list opens whatever is typed (a datalist would only offer the current value);
     // any minute can still be typed. Changing the start keeps the meeting's length; the end list shows durations.
     var TIMES=hours.concat([C.endHour*60]);
-    function dur(n){ return n<60?n+' min':hrs(n).replace('h',' hr'+(n>60?'s':'')); }
     ['fStart','fEnd'].forEach(function(id){
       var inp=$(id), box=inp.parentNode, menu=box.querySelector('.tmenu'), btn=box.querySelector('.tbtn'), isEnd=id==='fEnd';
       function choices(){
@@ -989,6 +998,8 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   function activate(t,d,s,e){
     if(admin){ openEditor(d,s,e,null); return; }
     if(!rangeOk(t,d,s,e)){ $('pickText').textContent='That range includes time that is already taken. Pick only open slots.'; return; }
+    // partners: picking a time opens the request form straight away (if requests are on)
+    if(canRequest()){ picked={t:t,d:d,s:s,e:e}; render(); openRequestForm(e>s+STEP); return; }
     var same=picked && picked.t===t && picked.d===d && picked.s===s && picked.e===e;
     picked=same?null:{t:t,d:d,s:s,e:e};
     render();
@@ -1737,19 +1748,51 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   }
   function canRequest(){ return !admin && !!C.requestUrl && !!(remote&&remote.reqKey); }
   function reqMsg(t){ var m=$('reqMsg'); m.hidden=!t; m.textContent=t||''; }
-  $('reqOpen').addEventListener('click',function(){
+  // The form shows the picked day and start; "Until" offers every end time that stays free (up to 4 hours).
+  // A single click starts with one hour when that is free; a dragged range keeps its end.
+  function openRequestForm(keepEnd){
     if(!picked) return;
-    var p=parts(picked.d); $('reqWhen').textContent=p.dow+' '+p.mon+' '+p.day+', '+fmt(picked.s)+'–'+fmt(picked.e)+' '+C.tz;
-    reqMsg(''); $('reqSend').disabled=false; $('reqDlg').showModal(); $('rCo').focus();
-  });
+    var p=parts(picked.d), sel=$('rEnd'), ends=[];
+    for(var m=picked.s+STEP;m<=Math.min(picked.s+240,C.endHour*60);m+=STEP){ if(!rangeOk(picked.t,picked.d,picked.s,m)) break; ends.push(m); }
+    if(!keepEnd && ends.indexOf(picked.s+60)>=0) picked.e=picked.s+60;
+    if(ends.indexOf(picked.e)<0) ends.push(picked.e);
+    sel.textContent='';
+    ends.sort(function(a,b){ return a-b; }).forEach(function(m){ var o=document.createElement('option'); o.value=m; o.textContent=fmt(m)+'  ('+dur(m-picked.s)+')'; sel.appendChild(o); });
+    sel.value=String(picked.e);
+    $('reqWhen').textContent=p.dow+' '+p.mon+' '+p.day+', '+fmt(picked.s)+'  ·  '+C.tz;
+    reqMsg(''); $('reqSend').disabled=false; render();
+    if(!$('reqDlg').open) $('reqDlg').showModal();
+    $('rCo').focus();
+  }
+  $('rEnd').addEventListener('change',function(){ if(picked){ picked.e=Number(this.value); render(); } });
+  $('reqOpen').addEventListener('click',function(){ openRequestForm(true); });
   phoneInput($('rPhone'));
+  // Other attendees: same fields as the requester (name, email, phone), one row each
+  function addReqAtt(){
+    var r=el('div','attrow');
+    var n=el('input','att-name'); n.type='text'; n.autocomplete='off'; n.placeholder='Name'; n.setAttribute('aria-label','Attendee name');
+    var m=el('input','att-email'); m.type='email'; m.autocomplete='off'; m.placeholder='Email'; m.setAttribute('aria-label','Attendee email');
+    var ph=el('input','att-phone'); ph.type='tel'; ph.autocomplete='off'; ph.placeholder='Phone'; ph.setAttribute('aria-label','Attendee phone'); phoneInput(ph);
+    var x=el('button','attdel','×'); x.type='button'; x.setAttribute('aria-label','Remove attendee');
+    x.addEventListener('click',function(){ r.remove(); $('rAttAdd').focus(); });
+    r.appendChild(n); r.appendChild(m); r.appendChild(ph); r.appendChild(x); $('rAttList').appendChild(r);
+    return n;
+  }
+  function readReqAtts(){
+    return [].map.call($('rAttList').querySelectorAll('.attrow'),function(r){
+      var o={}, n=r.querySelector('.att-name').value.trim(), m=r.querySelector('.att-email').value.trim(), ph=fmtPhone(r.querySelector('.att-phone').value);
+      if(n) o.name=n; if(m) o.email=m; if(ph) o.phone=ph; return o;
+    }).filter(function(o){ return o.name||o.email||o.phone; });
+  }
+  $('rAttAdd').addEventListener('click',function(){ addReqAtt().focus(); });
   $('reqCancel').addEventListener('click',function(){ $('reqDlg').close(); });
   $('reqForm').addEventListener('submit',async function(e){
     e.preventDefault();
     var info={company:$('rCo').value.trim(),name:$('rName').value.trim(),email:$('rEmail').value.trim(),phone:fmtPhone($('rPhone').value),address:$('rAddr').value.trim(),note:$('rNote').value.trim()};
     if(!info.company||!info.name||!info.email){ reqMsg('Please fill in company, your name and email.'); return; }
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(info.email)){ reqMsg('Please check the email address.'); $('rEmail').focus(); return; }
-    var att=$('rAtt').value.split(/\r?\n/).map(function(l){ var v=l.split(/[,\t;]/).map(function(x){ return x.trim(); }); var o={}; if(v[0]) o.name=v[0]; if(v[1]) o.email=v[1]; if(v[2]) o.phone=fmtPhone(v[2]); return o; }).filter(function(o){ return o.name||o.email; });
+    var att=readReqAtts(), badA=att.filter(function(a){ return a.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a.email); })[0];
+    if(badA){ reqMsg('Please check the email of '+(badA.name||'an attendee')+'.'); return; }
     if(att.length) info.attendees=att;
     Object.keys(info).forEach(function(k){ if(!info[k]) delete info[k]; });
     $('reqSend').disabled=true; reqMsg('Sending…');
@@ -1757,7 +1800,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       var r=await fetch(C.requestUrl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({d:picked.d,s:picked.s,e:picked.e,enc:await sealRequest(info)})});
       var j=await r.json().catch(function(){ return {}; });
       if(!r.ok){ reqMsg(j.error||'The request could not be sent. Please try again.'); $('reqSend').disabled=false; return; }
-      $('reqDlg').close(); $('reqForm').reset(); picked=null;
+      $('reqDlg').close(); $('reqForm').reset(); $('rAttList').textContent=''; picked=null;
       await load();
       $('pickText').textContent='Thank you. Your request was sent; it shows as Requested on the calendar until we confirm by email.';
     }catch(err){ reqMsg('No connection. Please try again.'); $('reqSend').disabled=false; }
