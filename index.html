@@ -138,6 +138,10 @@ body.moving,body.moving *{cursor:grabbing!important;user-select:none}
 .slot.busy{background:var(--busy-bg);color:var(--busy);cursor:default}
 .slot.busy .t{text-decoration:line-through}
 .slot.open:hover{box-shadow:inset 0 0 0 2px var(--open)}
+/* the narrow "+" lane beside a busy day: faint until hovered */
+.slot.open.addover{background:transparent;box-shadow:none;align-items:center;justify-content:center;opacity:.35}
+.slot.open.addover .t{font-size:15px;font-weight:700}
+.slot.open.addover:hover,.slot.open.addover:focus-visible,.slot.open.addover.sel,.slot.open.addover.droptarget{opacity:1;box-shadow:inset 0 0 0 2px var(--open)}
 .slot.picked{box-shadow:inset 0 0 0 2.5px var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--sheet));color:var(--accent)}
 .admin .slot{cursor:pointer}
 .admin .slot:hover{box-shadow:inset 0 0 0 2px var(--accent)}
@@ -183,6 +187,10 @@ dialog .when{font-family:var(--f-mono);font-size:13px;color:var(--muted);margin:
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 textarea{resize:vertical;min-height:60px}
 .dlg-btns{display:flex;justify-content:flex-end;gap:8px}
+.pptsec{border:0;padding:0;margin:0 0 12px;display:flex;flex-direction:column;gap:2px}
+.pptsec label{display:flex;align-items:baseline;gap:8px;padding:4px 0;font-size:14px;font-weight:600;cursor:pointer}
+.pptsec label span{font-weight:400;font-size:12px;color:var(--muted)}
+.conbar{display:flex;gap:8px;flex-wrap:wrap}
 .field .lbl{font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.03em}
 .attlist{display:flex;flex-direction:column;gap:6px}
 .attlist:empty{display:none}
@@ -269,7 +277,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     <button class="abtn" id="pplBtn" type="button" title="Add, rename or remove the people on the calendar">People</button>
     <button class="abtn" id="conBtn" type="button" title="Partner contact book: pick a name in a meeting and the rest fills in">Contacts</button>
     <button class="abtn" id="fuBtn" type="button" title="Every follow-up still open, across all meetings">Follow-ups</button>
-    <button class="abtn" id="pptBtn" type="button" title="Download the booked schedule and partner contacts as PowerPoint slides">Export PPT</button>
+    <button class="abtn" id="pptBtn" type="button" title="Download the schedule, contacts, follow-ups and Partner DB as LG style PowerPoint slides">Export PPT</button>
     <button class="abtn" id="logoutBtn" type="button" title="Exit and forget the token on this browser">Lock</button>
     <button class="abtn" id="exitBtn" type="button" title="Back to the partner view">Exit</button>
   </span>
@@ -372,7 +380,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     <input id="conSearch" type="search" placeholder="Search name, company, email…" aria-label="Search contacts" autocomplete="off">
     <div class="crow head" aria-hidden="true"><span>Name</span><span>Company</span><span>Email</span><span>Phone</span><span>Location</span><span></span></div>
     <div class="crows" id="conRows"></div>
-    <button class="btn ghost small" type="button" id="conAdd">+ Add contact</button>
+    <div class="conbar"><button class="btn ghost small" type="button" id="conAdd">+ Add contact</button><button class="btn ghost small" type="button" id="conCsv" title="Download the Partner DB as a file that opens in Excel">Download for Excel (.csv)</button></div>
     <details class="cimport">
       <summary>Paste from Excel</summary>
       <textarea id="conPaste" rows="4" placeholder="One contact per line: Name, Company, Email, Phone, Location (tabs from Excel or commas)"></textarea>
@@ -427,7 +435,15 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
 <dialog id="pptDlg">
   <form id="pptForm" method="dialog">
     <h3>Export PowerPoint</h3>
-    <p class="when">Meal rows are printed the same on every day. Leave a row empty to keep it blank.</p>
+    <p class="when">LG style deck. A cover is always included; pick the other slides.</p>
+    <fieldset class="pptsec">
+      <label><input type="checkbox" id="sWeek"> 전체 일정 <span>week at a glance</span></label>
+      <label><input type="checkbox" id="sDays"> 일자별 일정 <span>one table per day: partner, LG, location, follow-ups</span></label>
+      <label><input type="checkbox" id="sCo"> 업체별 연락처 <span>companies met, with contacts</span></label>
+      <label><input type="checkbox" id="sFu"> Follow-up 현황 <span>open first</span></label>
+      <label><input type="checkbox" id="sDb"> Partner DB <span>every contact in Contacts</span></label>
+    </fieldset>
+    <p class="when">Meal rows on the week slide. Leave a row empty to keep it blank.</p>
     <div class="field"><label for="mBreakfast">조식</label><input id="mBreakfast" type="text" autocomplete="off" placeholder="06:30 ~ 07:30 @호텔 조식"></div>
     <div class="field"><label for="mLunch">중식</label><input id="mLunch" type="text" autocomplete="off" placeholder="12:00 ~ 13:00 중식"></div>
     <div class="field"><label for="mDinner">석식</label><input id="mDinner" type="text" autocomplete="off" placeholder="18:00 ~ 19:30 석식"></div>
@@ -494,8 +510,23 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   // Slots are STEP minutes long. A time is minutes since midnight (540 = 09:00); keys look like "qa|2026-12-01T09:30".
   var STEP=C.step||60;
   function fmt(m){return pad(Math.floor(m/60))+':'+pad(m%60)}
-  function key(t,d,m){return t+'|'+d+'T'+fmt(m)}
-  function keyMin(k){var r=k.split('T').pop().split(':');return Number(r[0])*60+Number(r[1]||0)}
+  // A person can be in several meetings at the same time (double / triple booking, like Google or Outlook).
+  // The first meeting uses the plain key; one that overlaps it goes on layer 2, 3… and its keys end in "#2", "#3"…
+  function key(t,d,m,l){return t+'|'+d+'T'+fmt(m)+(l>1?'#'+l:'')}
+  function keyMin(k){var r=k.split('#')[0].split('T').pop().split(':');return Number(r[0])*60+Number(r[1]||0)}
+  function layersOf(t,d){
+    var n=1, pre=t+'|'+d+'T';
+    Object.keys(slots).forEach(function(k){ if(k.lastIndexOf(pre,0)===0){ var i=k.indexOf('#'); if(i>0) n=Math.max(n,Number(k.slice(i+1))||1); } });
+    return n;
+  }
+  // Lowest layer where person t has nothing in [cs,ce) on day d (keys in "old" count as free).
+  function freeLayer(t,d,cs,ce,old){
+    for(var l=1;;l++){
+      var ok=true;
+      for(var m=cs;m<ce;m+=STEP){ var k=key(t,d,m,l); if(slots[k] && !(old&&old[k])){ ok=false; break; } }
+      if(ok) return l;
+    }
+  }
   // Older saves used one key per hour ("…T09"); split each into the STEP-minute slots it covers.
   function migrate(o){
     if(!o) return o; var r={};
@@ -509,7 +540,9 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   // Merged column: a slot is taken when anyone has an entry; it shows the strongest status (booked > hold > busy).
   var RANK = {booked:3, hold:2, busy:1};
   function whoAt(d,m){
-    return people.filter(function(p){ return slots[key(p.id,d,m)]; }).map(function(p){ return {name:p.name, st:slots[key(p.id,d,m)]}; });
+    var out=[];
+    people.forEach(function(p){ for(var l=1,n=layersOf(p.id,d);l<=n;l++){ var st=slots[key(p.id,d,m,l)]; if(st) out.push({name:p.name, st:st}); } });
+    return out;
   }
   function state(k){
     if(k.split('|')[0]!==ALL) return slots[k]||'open';
@@ -592,15 +625,18 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   // One calendar: entries are stored per LG attendee (slot keys "<person>|<time>"), and shown as meetings.
   // A meeting = the same entry on every attendee's slots (same details.mid for admin; same status and time for the public view).
   function runsOf(pid,d){
-    var out=[], cur=null;
-    hours.forEach(function(m){
-      var k=key(pid,d,m), st=slots[k];
-      if(!st){ cur=null; return; }
-      var info=admin?(details[k]||null):null;
-      var sig=admin?(info&&info.mid?'m:'+info.mid:st+'|'+JSON.stringify(info)):st;
-      if(cur && cur.sig===sig && cur.e===m){ cur.e=m+STEP; cur.keys.push(k); return; }
-      cur={sig:sig,s:m,e:m+STEP,st:st,info:info,keys:[k]}; out.push(cur);
-    });
+    var out=[];
+    for(var l=1,n=layersOf(pid,d);l<=n;l++){
+      var cur=null;
+      hours.forEach(function(m){
+        var k=key(pid,d,m,l), st=slots[k];
+        if(!st){ cur=null; return; }
+        var info=admin?(details[k]||null):null;
+        var sig=admin?(info&&info.mid?'m:'+info.mid:st+'|'+JSON.stringify(info)):st;
+        if(cur && cur.sig===sig && cur.e===m){ cur.e=m+STEP; cur.keys.push(k); return; }
+        cur={sig:sig,s:m,e:m+STEP,st:st,info:info,keys:[k]}; out.push(cur);
+      });
+    }
     return out;
   }
   // Meetings of one day (only those with "who", when one person is picked), each placed in a lane so overlapping ones sit side by side.
@@ -652,14 +688,15 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     return b;
   }
   // A free half-hour in one lane: partners click or drag to pick a window; admins click or drag to add a meeting.
-  function openBtn(d,lane,m){
+  function openBtn(d,lane,m,spare){
     var t='L'+lane, sel=inPick(t,d,m);
-    var b=el('button','slot open'+(sel?' picked':''));
+    var b=el('button','slot open'+(sel?' picked':'')+(spare?' addover':''));
     b.type='button'; b.id='slot-'+t+'-'+d+'T'+fmt(m);
     b.dataset.t=t; b.dataset.d=d; b.dataset.s=m; b.dataset.e=m+STEP;
-    b.appendChild(el('span','t',(sel?'✓ ':'')+fmt(m)));
+    b.appendChild(el('span','t',spare?'+':(sel?'✓ ':'')+fmt(m)));
+    if(spare) b.title='Add a meeting at '+fmt(m)+' (it can overlap others)';
     var p=parts(d);
-    b.setAttribute('aria-label',p.dow+' '+p.mon+' '+p.day+', '+fmt(m)+' to '+fmt(m+STEP)+', '+(sel?'selected':admin?'free, add a meeting':'open'));
+    b.setAttribute('aria-label',p.dow+' '+p.mon+' '+p.day+', '+fmt(m)+' to '+fmt(m+STEP)+', '+(spare?'add an overlapping meeting':sel?'selected':admin?'free, add a meeting':'open'));
     b.addEventListener('pointerdown',startDrag);
     b.addEventListener('click',function(){ if(Date.now()-lastPointer<400) return; activate(t,d,m,m+STEP); });
     return b;
@@ -768,14 +805,13 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   function moveMeeting(mt,d2,ns,ne){
     var cs=Math.floor(ns/STEP)*STEP, ce=Math.ceil(ne/STEP)*STEP, old={}, m;
     mt.keys.forEach(function(k){ old[k]=1; });
-    var clash=[];
-    mt.people.forEach(function(p){ for(m=cs;m<ce;m+=STEP){ var k=key(p,d2,m); if(slots[k] && !old[k]) clash.push(TRACK[p]+' '+fmt(m)); } });
-    if(clash.length && !confirm('This overlaps: '+clash.slice(0,6).join(', ')+(clash.length>6?' …':'')+'.\nMove anyway and replace those entries?')) return;
     var info=details[mt.keys[0]]||null, st=mt.st;
     mt.keys.forEach(function(k){ delete slots[k]; delete details[k]; delete exact[k]; });
+    // overlapping another meeting is fine: it goes beside it (double booking)
     mt.people.forEach(function(p){
-      for(m=cs;m<ce;m+=STEP){ var k=key(p,d2,m); delete exact[k]; slots[k]=st; if(info) details[k]=JSON.parse(JSON.stringify(info)); else delete details[k]; }
-      if(ns!==cs || ne!==ce) exact[key(p,d2,cs)]=[ns,ne];
+      var l=freeLayer(p,d2,cs,ce);
+      for(m=cs;m<ce;m+=STEP){ var k=key(p,d2,m,l); delete exact[k]; slots[k]=st; if(info) details[k]=JSON.parse(JSON.stringify(info)); else delete details[k]; }
+      if(ns!==cs || ne!==ce) exact[key(p,d2,cs,l)]=[ns,ne];
     });
     var p2=parts(d2);
     doneMsg='Moved'+(info&&info.company?' '+info.company:'')+' to '+p2.dow+' '+p2.mon+' '+p2.day+' '+fmt(ns)+'–'+fmt(ne)+'. Saved to GitHub.';
@@ -817,15 +853,17 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     var days=C.days.map(function(d){ return {d:d,M:meetingsOn(d)}; });
     var col=2, cols=['56px'];
     days.forEach(function(x){
-      x.c0=col; col+=x.M.lanes;
+      // admin: a narrow extra lane beside a day with meetings, to add one that overlaps (double booking)
+      x.spare=admin && x.M.list.length>0;
+      x.c0=col; col+=x.M.lanes+(x.spare?1:0);
       var w=Math.max(admin?120:72, Math.round((admin?170:110)/x.M.lanes));
-      cols.push('repeat('+x.M.lanes+',minmax('+w+'px,1fr))');
+      cols.push('repeat('+x.M.lanes+',minmax('+w+'px,1fr))'+(x.spare?' minmax(34px,.25fr)':''));
     });
     board.style.gridTemplateColumns=cols.join(' ');
     board.style.gridTemplateRows='auto auto repeat('+hours.length+', minmax('+(admin?34:28)+'px, auto))';
     board.appendChild(place(el('div','corner r1'),'1 / span 2','1'));
     days.forEach(function(x){
-      var span=x.c0+' / span '+x.M.lanes, h=dayHead(x.d,' r1 first');
+      var span=x.c0+' / span '+(x.M.lanes+(x.spare?1:0)), h=dayHead(x.d,' r1 first');
       if(admin){ var add=el('button','dayadd','+ New'); add.type='button'; add.setAttribute('aria-label','New meeting on '+parts(x.d).mon+' '+parts(x.d).day); add.addEventListener('click',function(){ newMeetingAt(x.d); }); h.appendChild(add); }
       board.appendChild(place(h,'1',span));
       var n=x.M.list.length, th=el('div','trackhead first'); th.appendChild(el('span','cnt',n?n+' meeting'+(n>1?'s':''):'No meetings'));
@@ -852,6 +890,10 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
           board.appendChild(place(c,String(3+(m-hours[0])/STEP),String(x.c0+l)));
         });
       }
+      if(x.spare) hours.forEach(function(m){
+        var c=el('div','cell spare'+(m%60?' half':'')+' second'+band(m)); c.appendChild(openBtn(x.d,x.M.lanes,m,true));
+        board.appendChild(place(c,String(3+(m-hours[0])/STEP),String(x.c0+x.M.lanes)));
+      });
       // phone: one card per day listing its meetings
       var card=el('div','daycard'), hd=dayHead(x.d), list=el('div','list');
       if(admin){ var add=el('button','dayadd','+ New'); add.type='button'; add.addEventListener('click',function(){ newMeetingAt(x.d); }); hd.appendChild(add); }
@@ -1209,10 +1251,6 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     var old={}; E.old.forEach(function(k){ old[k]=1; });
     if(st!=='open'){
       if(!sel.length){ dlgError('Click at least one LG attendee.'); var c0=$('pplList').querySelector('.chip'); if(c0) c0.focus(); return; }
-      // Warn once when a picked person already has another entry in the new time.
-      var clash=[];
-      sel.forEach(function(p){ for(m=cs;m<ce;m+=STEP){ var k=key(p,E.d,m); if(slots[k] && !old[k]){ clash.push(TRACK[p]+' '+fmt(m)); } } });
-      if(clash.length && !clashWarned){ clashWarned=true; dlgError('Already booked: '+clash.slice(0,6).join(', ')+(clash.length>6?' …':'')+'. Press Apply again to replace those entries.'); return; }
       var mm=markMissing(true);
       if(mm.must.length){ applyWarned=true; $(REQ_INPUT[mm.must[0]][0]).focus(); return; }   // never saved without them
       if(mm.soft.length && !applyWarned){ applyWarned=true; $('fCo').focus(); return; }
@@ -1222,10 +1260,14 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     info.mid=E.mid||newId('m');
     // Replace the meeting as it was with the meeting as it is now ("Free" just removes it).
     E.old.forEach(function(k){ delete slots[k]; delete details[k]; delete exact[k]; });
+    // Someone already busy then is double-booked: the meeting goes beside the other one, nothing is replaced.
+    var dbl=[];
     if(st!=='open') sel.forEach(function(p){
-      for(m=cs;m<ce;m+=STEP){ var k=key(p,E.d,m); delete exact[k]; slots[k]=st; details[k]=JSON.parse(JSON.stringify(info)); }
-      if(ns!==cs || ne!==ce) exact[key(p,E.d,cs)]=[ns,ne];
+      var l=freeLayer(p,E.d,cs,ce); if(l>1) dbl.push(TRACK[p]);
+      for(m=cs;m<ce;m+=STEP){ var k=key(p,E.d,m,l); delete exact[k]; slots[k]=st; details[k]=JSON.parse(JSON.stringify(info)); }
+      if(ns!==cs || ne!==ce) exact[key(p,E.d,cs,l)]=[ns,ne];
     });
+    if(dbl.length) doneMsg='Saved. Double-booked: '+dbl.join(', ')+' (shown side by side).';
     $('dlg').close(); render();
     if(isMeeting(st)) learnContacts(info);
     save();  // every Apply is written to GitHub straight away
@@ -1472,14 +1514,17 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   }
   // Consecutive slots with the same status and company become one block, e.g. 13:00 ~ 14:30.
   function meetingBlocks(t,d){
-    var out=[], cur=null;
-    hours.forEach(function(h){
-      var k=key(t,d,h), st=state(k);
-      if(st!=='booked' && st!=='hold'){ cur=null; return; }
-      var info=details[k]||{}, id=st+'|'+(info.mid||info.company||'');
-      if(cur && cur.id===id && cur.e===h){ cur.e=h+STEP; return; }
-      cur={id:id,s:h,e:h+STEP,state:st,info:info,k:k}; out.push(cur);
-    });
+    var out=[];
+    for(var l=1,n=layersOf(t,d);l<=n;l++){
+      var cur=null;
+      hours.forEach(function(h){
+        var k=key(t,d,h,l), st=state(k);
+        if(st!=='booked' && st!=='hold'){ cur=null; return; }
+        var info=details[k]||{}, id=st+'|'+(info.mid||info.company||'');
+        if(cur && cur.id===id && cur.e===h){ cur.e=h+STEP; return; }
+        cur={id:id,s:h,e:h+STEP,state:st,info:info,k:k}; out.push(cur);
+      });
+    }
     out.forEach(function(b){ var x=exactOf(b.k,b.s,b.e); b.s=x[0]; b.e=x[1]; });
     return out;
   }
@@ -1493,70 +1538,165 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     }); });
     return all.sort(function(a,b){ return a.s-b.s || (a.info.company||'').localeCompare(b.info.company||''); });
   }
-  // Slide layout mirrors the team's itinerary template: 조식 / 오전 / 중식 / 오후 / 석식 rows, one column per day.
-  function buildSlide(pptx, meals, now){
-    var KDOW=['일','월','화','수','목','금','토'];
-    var FONT='Malgun Gothic', INK='111111', LINE='8C8C8C', HEAD='E9E9E9';
-    var s=pptx.addSlide();
-    s.addText('LG R&D CES 2027 Partner Meetings'+(ONE?' · '+VT[0].name:''),{x:0.45,y:0.22,w:7.4,h:0.55,fontFace:FONT,fontSize:22,bold:true,color:INK,margin:0,valign:'middle'});
-    s.addText((now.getMonth()+1)+'/'+now.getDate()+'/'+String(now.getFullYear()).slice(2)+' 업데이트 기준',{x:7.9,y:0.3,w:3,h:0.4,fontFace:FONT,fontSize:10,bold:true,color:INK,margin:0,valign:'middle'});
-    s.addShape(pptx.ShapeType.line,{x:0,y:0.88,w:13.33,h:0,line:{color:INK,width:0.75}});
-
-    var thick={type:'solid',pt:1.5,color:LINE}, thin={type:'solid',pt:0.75,color:LINE}, none={type:'none'};
-    function cellOpts(extra){ return Object.assign({border:[thin,thin,thin,thin]},extra||{}); }
-    var lastCol=C.days.length;
-    function bordered(r,c,o,isHead,isLast){
-      // outer frame like the template: heavier top and bottom rules, no left/right outer edges
-      o.border=[isHead?thick:thin, c===lastCol?none:thin, isLast?thick:thin, c===0?none:thin];
-      return o;
-    }
-    var rows=[];
-    rows.push([{text:'',options:bordered(0,0,{fill:{color:HEAD}},true)}].concat(C.days.map(function(d,i){
-      var p=d.split('-').map(Number), dt=new Date(Date.UTC(p[0],p[1]-1,p[2]));
-      return {text:p[1]+'/'+p[2]+'('+KDOW[dt.getUTCDay()]+')',options:bordered(0,i+1,{fill:{color:HEAD},bold:true,align:'center'},true)};
-    })));
-    function line(text,o){ return {text:text,options:Object.assign({breakLine:true},o||{})}; }
-    function meetingRuns(list){
-      var runs=[];
-      list.forEach(function(b,i){
-        if(i) runs.push(line(' ',{fontSize:5}));
-        runs.push(line(fmt(b.s)+' ~ '+fmt(b.e)));
-        runs.push(line((b.info.company||'Booked')+' 미팅'+(b.state==='hold'?' (가예약)':''),{bold:true}));
-        if(!ONE) runs.push(line(b.people.join(', '),{fontSize:7.5,color:'666666'}));
-      });
-      return runs;
-    }
-    var ROWS=[
-      {label:'조식', meal:meals.breakfast, pick:function(){return false}},
-      {label:'오전', pick:function(b){return b.s<720}},
-      {label:'중식', meal:meals.lunch, pick:function(b){return b.s>=720 && b.s<780}},
-      {label:'오후', pick:function(b){return b.s>=780}},
-      {label:'석식', meal:meals.dinner, pick:function(){return false}}
-    ];
-    ROWS.forEach(function(R,ri){
-      var isLast=ri===ROWS.length-1;
-      var row=[{text:R.label,options:bordered(ri+1,0,{bold:true,align:'center'},false,isLast)}];
-      C.days.forEach(function(d,ci){
-        var runs=[];
-        if(R.meal) runs.push(line(R.meal));
-        var list=dayMeetings(d).filter(R.pick);
-        if(R.meal && list.length) runs.push(line(' ',{fontSize:5}));
-        runs=runs.concat(meetingRuns(list));
-        row.push({text:runs.length?runs:'',options:bordered(ri+1,ci+1,{},false,isLast)});
-      });
-      rows.push(row);
+  // ---- LG style deck: white pages, LG red accent, Malgun Gothic, light rules ----
+  var LGC={red:'A50034',ink:'1A1A1A',gray:'6B6B6B',mute:'9A9A9A',line:'DDDDDD',soft:'F4F4F4'}, PF='Malgun Gothic';
+  var NONE={type:'none'}, RED_RULE={type:'solid',pt:1.5,color:LGC.red};
+  var P_TOP=1.4, P_BOTTOM=6.8, P_FS=9;
+  function pL(text,o){ return {text:String(text==null?'':text),options:Object.assign({breakLine:true},o||{})}; }
+  // the last run must not end with a line break, or PowerPoint shows an empty line
+  function pEnd(runs,empty){
+    if(!runs.length) return empty?[{text:empty,options:{color:LGC.mute}}]:'';
+    var r=runs.slice(), z=r[r.length-1]; r[r.length-1]={text:z.text,options:Object.assign({},z.options,{breakLine:false})}; return r;
+  }
+  // Rough text width in inches (Hangul and CJK are about twice as wide as Latin letters).
+  function textW(t,pt){ var w=0; for(var i=0;i<t.length;i++){ var c=t.charCodeAt(i); w+=c>=0x2e80?1:c<0x80?0.56:0.8; } return w*pt/72; }
+  // How many lines (in base-size units) the runs take in a column w inches wide.
+  function runLines(runs,w,pt){
+    var n=0, ws=0, fm=0, inner=Math.max(0.3,w-0.22);
+    runs.forEach(function(r){
+      var f=r.options.fontSize||pt; ws+=textW(r.text,f); fm=Math.max(fm,f);
+      if(r.options.breakLine){ n+=(r.text.trim()?Math.max(1,Math.ceil(ws/inner)):0.45)*fm/pt; ws=0; fm=0; }
     });
-    var labelW=0.8, tableW=12.4, dayW=(tableW-labelW)/C.days.length;
-    s.addTable(rows,{x:0.47,y:1.08,w:tableW,colW:[labelW].concat(C.days.map(function(){return dayW})),
-      rowH:[0.5,0.5,1.65,0.5,2.0,0.85],
-      fontFace:FONT,fontSize:C.days.length>5?8.5:10.5,color:INK,valign:'middle',margin:C.days.length>5?[0.04,0.06,0.04,0.06]:[0.05,0.15,0.05,0.15]});
+    if(fm) n+=Math.max(1,Math.ceil(ws/inner))*fm/pt;
+    return Math.max(1,n);
+  }
+  function linesH(lines,pt){ return lines*pt*1.32/72+0.16; }
+  function updatedText(now){ return 'Updated '+MON[now.getMonth()]+' '+now.getDate()+', '+now.getFullYear(); }
+  function pFrame(pptx,ctx,title,right){
+    var s=pptx.addSlide(); ctx.n++;
+    s.addShape(pptx.ShapeType.rect,{x:0.5,y:0.44,w:0.07,h:0.64,fill:{color:LGC.red},line:{color:LGC.red,width:0.5}});
+    s.addText('LG ELECTRONICS  ·  CES 2027',{x:0.72,y:0.42,w:7,h:0.22,fontFace:PF,fontSize:8.5,bold:true,color:LGC.red,charSpacing:1.5,margin:0,valign:'middle'});
+    s.addText(title,{x:0.72,y:0.65,w:8.8,h:0.45,fontFace:PF,fontSize:22,bold:true,color:LGC.ink,margin:0,valign:'middle'});
+    if(right) s.addText(right,{x:9.3,y:0.65,w:3.53,h:0.45,fontFace:PF,fontSize:10,color:LGC.gray,align:'right',margin:0,valign:'bottom'});
+    s.addShape(pptx.ShapeType.line,{x:0.5,y:7.0,w:12.33,h:0,line:{color:LGC.line,width:0.75}});
+    s.addText('LG Electronics R&D   |   CES 2027 Partner Meetings   |   Confidential',{x:0.5,y:7.06,w:9,h:0.26,fontFace:PF,fontSize:8,color:LGC.mute,margin:0,valign:'middle'});
+    s.addText(String(ctx.n),{x:11.83,y:7.06,w:1,h:0.26,fontFace:PF,fontSize:8,bold:true,color:LGC.gray,align:'right',margin:0,valign:'middle'});
     return s;
   }
-  // ---- Slide 2+: one row per partner company with its meetings, point(s) of contact and additional attendees ----
+  // A list table: red rule under a grey header, hairlines between rows, no vertical lines.
+  // Rows that don't fit go on the next slide, with (1/2) after the title.
+  function pTable(pptx,ctx,title,right,cols,rows,emptyText){
+    var headH=0.38, budget=P_BOTTOM-P_TOP-headH, pages=[[]], used=0;
+    rows.forEach(function(r){
+      r.h=linesH(Math.max.apply(null,r.cells.map(function(c,i){ return runLines(c,cols[i].w,P_FS); })),P_FS);
+      if(used+r.h>budget && pages[pages.length-1].length){ pages.push([]); used=0; }
+      pages[pages.length-1].push(r); used+=r.h;
+    });
+    pages.forEach(function(pg,pi){
+      var s=pFrame(pptx,ctx,title+(pages.length>1?'  ('+(pi+1)+'/'+pages.length+')':''),right);
+      if(!pg.length){ s.addText(emptyText||'—',{x:0.72,y:P_TOP,w:11,h:0.5,fontFace:PF,fontSize:12,color:LGC.gray,margin:0}); return; }
+      var head=cols.map(function(c){ return {text:c.h,options:{bold:true,color:LGC.ink,fill:{color:LGC.soft},align:c.align||'left',border:[NONE,NONE,RED_RULE,NONE]}}; });
+      var body=pg.map(function(r,ri){
+        var last=ri===pg.length-1, rule={type:'solid',pt:last?1:0.5,color:last?'BFBFBF':LGC.line};
+        return r.cells.map(function(c,ci){ return {text:pEnd(c,'—'),options:{valign:'top',align:cols[ci].align||'left',border:[NONE,NONE,rule,NONE]}}; });
+      });
+      s.addTable([head].concat(body),{x:0.5,y:P_TOP,w:12.33,colW:cols.map(function(c){ return c.w; }),
+        rowH:[headH].concat(pg.map(function(r){ return r.h; })),fontFace:PF,fontSize:P_FS,color:LGC.ink,valign:'middle',margin:[0.06,0.1,0.06,0.1]});
+    });
+  }
   function dayLabel(d){
     var KDOW=['일','월','화','수','목','금','토'], p=d.split('-').map(Number), dt=new Date(Date.UTC(p[0],p[1]-1,p[2]));
     return p[1]+'/'+p[2]+'('+KDOW[dt.getUTCDay()]+')';
   }
+  function ownerName(o){ return TRACK[o]||o; }
+  // ---- Cover ----
+  function pCover(pptx,now){
+    var s=pptx.addSlide(), all=[], cos={};
+    C.days.forEach(function(d){ dayMeetings(d).forEach(function(b){ all.push(b); if(b.info.company) cos[b.info.company.toLowerCase()]=1; }); });
+    var p0=parts(C.days[0]), p1=parts(C.days[C.days.length-1]);
+    s.addShape(pptx.ShapeType.rect,{x:0,y:0,w:4.6,h:7.5,fill:{color:LGC.red},line:{color:LGC.red,width:0.5}});
+    s.addText('CES',{x:0.65,y:2.25,w:3.6,h:0.95,fontFace:PF,fontSize:60,bold:true,color:'FFFFFF',margin:0,valign:'middle'});
+    s.addText('2027',{x:0.65,y:3.15,w:3.6,h:0.95,fontFace:PF,fontSize:60,bold:true,color:'FFFFFF',margin:0,valign:'middle'});
+    s.addShape(pptx.ShapeType.line,{x:0.7,y:4.35,w:0.8,h:0,line:{color:'FFFFFF',width:2}});
+    s.addText('LAS VEGAS  ·  '+p0.mon.toUpperCase()+' '+p0.day+' – '+p1.day+', '+C.days[0].slice(0,4),{x:0.65,y:4.5,w:3.8,h:0.35,fontFace:PF,fontSize:11,bold:true,color:'FFFFFF',charSpacing:1.5,margin:0});
+    s.addText('LG Electronics R&D',{x:5.3,y:2.15,w:7.5,h:0.4,fontFace:PF,fontSize:15,bold:true,color:LGC.red,margin:0});
+    s.addText('Partner Meeting Schedule',{x:5.3,y:2.55,w:7.6,h:0.85,fontFace:PF,fontSize:36,bold:true,color:LGC.ink,margin:0,valign:'middle'});
+    s.addText(ONE?VT[0].name:'All LG attendees',{x:5.3,y:3.4,w:7.5,h:0.4,fontFace:PF,fontSize:14,color:LGC.gray,margin:0});
+    [[all.length,'Meetings'],[Object.keys(cos).length,'Partners'],[VT.length,'LG attendees']].forEach(function(st,i){
+      var x=5.3+i*2.3;
+      s.addShape(pptx.ShapeType.line,{x:x,y:4.45,w:1.9,h:0,line:{color:LGC.line,width:1}});
+      s.addText(String(st[0]),{x:x,y:4.55,w:1.9,h:0.7,fontFace:PF,fontSize:34,bold:true,color:LGC.ink,margin:0,valign:'middle'});
+      s.addText(st[1],{x:x,y:5.22,w:1.9,h:0.3,fontFace:PF,fontSize:10.5,color:LGC.gray,margin:0});
+    });
+    s.addText(updatedText(now)+'   |   Confidential',{x:5.3,y:6.75,w:7.5,h:0.3,fontFace:PF,fontSize:9,color:LGC.mute,margin:0});
+  }
+  // ---- Week at a glance: one column per day, rows by part of the day ----
+  function pWeek(pptx,ctx,meals,right){
+    var ROWS=[
+      {label:'조식',sub:'',meal:meals.breakfast,pick:function(){ return false; }},
+      {label:'오전',sub:'07–12',pick:function(b){ return b.s<720; }},
+      {label:'중식',sub:'12–13',meal:meals.lunch,pick:function(b){ return b.s>=720 && b.s<780; }},
+      {label:'오후',sub:'13–17',pick:function(b){ return b.s>=780 && b.s<1020; }},
+      {label:'저녁',sub:'17–21',meal:meals.dinner,pick:function(b){ return b.s>=1020; }}
+    ].filter(function(R){ return R.label!=='조식' || R.meal; });
+    var budget=P_BOTTOM-P_TOP;
+    function build(days,fs){
+      var labelW=0.9, dayW=(12.33-labelW)/days.length, rowH=[0.42], out=[];
+      var lastC=days.length;
+      out.push([{text:'',options:{border:[NONE,NONE,RED_RULE,NONE]}}].concat(days.map(function(d,i){
+        return {text:dayLabel(d),options:{bold:true,fontSize:fs+1.5,align:'center',color:LGC.ink,border:[NONE,NONE,RED_RULE,NONE]}};
+      })));
+      ROWS.forEach(function(R,ri){
+        var last=ri===ROWS.length-1, rule={type:'solid',pt:last?1:0.5,color:last?'BFBFBF':LGC.line}, vline={type:'solid',pt:0.5,color:LGC.line};
+        var cells=days.map(function(d){
+          var runs=[];
+          if(R.meal) runs.push(pL(R.meal,{fontSize:fs-0.5,color:LGC.gray}));
+          dayMeetings(d).filter(R.pick).forEach(function(b){
+            if(runs.length) runs.push(pL(' ',{fontSize:4}));
+            runs.push(pL(fmt(b.s)+'–'+fmt(b.e),{bold:true,fontSize:fs-0.5,color:LGC.red}));
+            runs.push(pL((b.info.company||'Meeting')+(b.state==='hold'?' (가예약)':''),{bold:true,fontSize:fs+0.5,color:b.state==='hold'?LGC.gray:LGC.ink}));
+            if(!ONE) runs.push(pL(b.people.join(', '),{fontSize:fs-1.5,color:LGC.mute}));
+          });
+          return runs;
+        });
+        var h=Math.max(0.5,linesH(Math.max.apply(null,cells.map(function(c){ return runLines(c,dayW,fs); })),fs));
+        rowH.push(h);
+        out.push([{text:pEnd([pL(R.label,{bold:true,fontSize:fs+1.5}),pL(R.sub,{fontSize:fs-1.5,color:LGC.mute})]),
+          options:{fill:{color:LGC.soft},align:'center',valign:'middle',border:[NONE,NONE,rule,NONE]}}]
+          .concat(cells.map(function(c,ci){ return {text:pEnd(c),options:{valign:'top',border:[NONE,ci===lastC-1?NONE:vline,rule,ci===0?NONE:vline]}}; })));
+      });
+      return {rows:out,rowH:rowH,colW:[labelW].concat(days.map(function(){ return dayW; })),fs:fs,
+        total:rowH.reduce(function(a,b){ return a+b; },0)};
+    }
+    function fit(days){ var t=build(days,8.5); if(t.total>budget) t=build(days,7.5); return t; }
+    var whole=fit(C.days), chunks=[whole];
+    if(whole.total>budget && C.days.length>1){
+      var half=Math.ceil(C.days.length/2);
+      chunks=[fit(C.days.slice(0,half)),fit(C.days.slice(half))];
+    }
+    chunks.forEach(function(t,i){
+      var s=pFrame(pptx,ctx,'전체 일정'+(chunks.length>1?'  ('+(i+1)+'/'+chunks.length+')':''),right);
+      s.addTable(t.rows,{x:0.5,y:P_TOP,w:12.33,colW:t.colW,rowH:t.rowH,fontFace:PF,fontSize:t.fs,color:LGC.ink,valign:'top',margin:[0.06,0.07,0.06,0.07]});
+    });
+  }
+  // ---- One table per day with everything about each meeting ----
+  function pDays(pptx,ctx,right){
+    var cols=[{h:'시간',w:1.25},{h:'업체',w:2.0},{h:'Partner 참석자',w:2.75},{h:'LG 참석자',w:1.6},{h:'장소',w:1.9},{h:'Follow-up',w:2.83}];
+    C.days.forEach(function(d){
+      var list=dayMeetings(d); if(!list.length) return;
+      var rows=list.map(function(b){
+        var i=b.info||{};
+        var time=[pL(fmt(b.s)+' – '+fmt(b.e),{bold:true,color:LGC.red})];
+        if(b.state==='hold') time.push(pL('가예약',{fontSize:8,color:LGC.gray}));
+        var co=[pL(i.company||'Meeting',{bold:true})];
+        if(i.note) co.push(pL(i.note,{fontSize:8,color:LGC.gray}));
+        var pt=[];
+        if(i.name) pt.push(pL(i.name,{bold:true}));
+        if(i.email) pt.push(pL(i.email,{fontSize:8,color:LGC.gray}));
+        if(i.phone) pt.push(pL(i.phone,{fontSize:8,color:LGC.gray}));
+        (i.attendees||[]).forEach(function(a,ai){
+          if(!ai && pt.length) pt.push(pL(' ',{fontSize:4}));
+          pt.push(pL('+ '+(a.name||a.email||a.phone),{fontSize:8.5}));
+        });
+        var fu=(i.followups||[]).map(function(f){
+          return pL((f.done?'■ ':'□ ')+f.text+(f.owner?'  — '+ownerName(f.owner):''),{fontSize:8.5,color:f.done?LGC.mute:LGC.ink});
+        });
+        return {cells:[time,co,pt,b.people.map(function(n){ return pL(n); }),i.address?[pL(i.address)]:[],fu]};
+      });
+      pTable(pptx,ctx,'일자별 일정  ·  '+dayLabel(d),right,cols,rows);
+    });
+  }
+  // Companies met, with their meetings, point(s) of contact and additional attendees
   function companyContacts(){
     var map={};
     function co(name){ return map[name]||(map[name]={company:name,meetings:{},pocs:[],atts:[],addrs:[],seen:{},first:'~'}); }
@@ -1575,8 +1715,8 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
           if(d+fmt(b.s)<c.first) c.first=d+fmt(b.s);
         });
         // contacts from every booked/held hour, so a different POC on another hour is not lost
-        hours.forEach(function(h){
-          var k=key(t.id,d,h), st=state(k), info=details[k];
+        for(var l=1,nl=layersOf(t.id,d);l<=nl;l++) hours.forEach(function(h){
+          var k=key(t.id,d,h,l), st=state(k), info=details[k];
           if((st!=='booked'&&st!=='hold') || !info || !info.company) return;
           var c=co(info.company);
           if(info.name||info.email||info.phone) addPerson(c,c.pocs,{name:info.name,email:info.email,phone:info.phone});
@@ -1588,92 +1728,112 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     return Object.keys(map).map(function(n){ return map[n]; })
       .sort(function(a,b){ return a.first.localeCompare(b.first) || a.company.localeCompare(b.company); });
   }
-  function buildContactSlides(pptx, now){
-    var FONT='Malgun Gothic', INK='111111', GRAY='555555', LINE='8C8C8C', HEAD='E9E9E9';
-    var thin={type:'solid',pt:0.75,color:LINE}, none={type:'none'};
-    var list=companyContacts();
-    function finish(runs){ if(!runs.length) return [{text:'—',options:{color:'999999'}}]; delete runs[runs.length-1].options.breakLine; return runs; }
-    function L(text,o){ return {text:text,options:Object.assign({breakLine:true},o||{})}; }
-    var rows=list.map(function(c){
-      var meet=[], poc=[], att=[], addr=[];
-      var ms=Object.keys(c.meetings).sort().map(function(k){ return c.meetings[k]; });
-      ms.forEach(function(m){
-        var tail=(m.state==='hold'?' (가예약)':'')+(!ONE?' · '+m.tracks.join(', '):'');
-        meet.push(L(dayLabel(m.d)+' '+fmt(m.s)+' ~ '+fmt(m.e)+tail));
+  // ---- Partner contacts per company (the companies met) ----
+  function pCompanies(pptx,ctx,right){
+    var rows=companyContacts().map(function(c){
+      var meet=[], poc=[], att=[];
+      Object.keys(c.meetings).sort().forEach(function(k){
+        var m=c.meetings[k];
+        meet.push(pL(dayLabel(m.d)+'  '+fmt(m.s)+' – '+fmt(m.e)+(m.state==='hold'?'  (가예약)':''),{bold:false}));
+        if(!ONE) meet.push(pL(m.tracks.join(', '),{fontSize:7.5,color:LGC.mute}));
       });
-      var pocLines=0;
       c.pocs.forEach(function(p,i){
-        if(i){ poc.push(L(' ',{fontSize:4})); pocLines+=0.4; }
-        if(p.name){ poc.push(L(p.name,{bold:true})); pocLines++; }
-        if(p.email){ poc.push(L(p.email,{color:GRAY})); pocLines++; }
-        if(p.phone){ poc.push(L(p.phone,{color:GRAY})); pocLines++; }
+        if(i) poc.push(pL(' ',{fontSize:4}));
+        if(p.name) poc.push(pL(p.name,{bold:true}));
+        if(p.email) poc.push(pL(p.email,{fontSize:8,color:LGC.gray}));
+        if(p.phone) poc.push(pL(p.phone,{fontSize:8,color:LGC.gray}));
       });
       c.atts.forEach(function(a){
-        var rest=[a.email,a.phone].filter(Boolean).join(' · ');
-        if(a.name && rest){ att.push({text:a.name+'  ',options:{bold:true}}); att.push(L(rest,{color:GRAY})); }
-        else att.push(L(a.name||rest,a.name?{bold:true}:{color:GRAY}));
+        att.push(pL(a.name||a.email||a.phone,{bold:!!a.name}));
+        var rest=[a.name?a.email:'',a.phone&&(a.name||a.email)?a.phone:''].filter(Boolean).join('  ·  ');
+        if(rest) att.push(pL(rest,{fontSize:8,color:LGC.gray}));
       });
-      c.addrs.forEach(function(a){ addr.push(L(a)); });
-      var lines=Math.max(1,ms.length,pocLines,c.atts.length,c.addrs.length*1.5);
-      return {lines:lines,cells:[[L(c.company,{bold:true})],meet,poc,att,addr]};
+      return {cells:[[pL(c.company,{bold:true,fontSize:10})],meet,poc,att,c.addrs.map(function(a){ return pL(a); })]};
     });
-    // Split onto as many slides as needed so long lists never run off the page.
-    var BUDGET=5.7, LH=0.175, PAD=0.14, pages=[[]], used=0;
-    rows.forEach(function(r){
-      var h=r.lines*LH+PAD;
-      if(used+h>BUDGET && pages[pages.length-1].length){ pages.push([]); used=0; }
-      pages[pages.length-1].push(r); used+=h;
-    });
-    var HEADS=['업체','미팅 일정','Point of Contact','추가 참석자','장소'];
-    var colW=[2.0,2.75,2.75,3.1,1.8];
-    pages.forEach(function(page,pi){
-      var s=pptx.addSlide();
-      var title='업체별 연락처'+(pages.length>1?' ('+(pi+1)+'/'+pages.length+')':'');
-      s.addText(title,{x:0.45,y:0.22,w:7.4,h:0.55,fontFace:FONT,fontSize:22,bold:true,color:INK,margin:0,valign:'middle'});
-      s.addText((now.getMonth()+1)+'/'+now.getDate()+'/'+String(now.getFullYear()).slice(2)+' 업데이트 기준',{x:7.9,y:0.3,w:3,h:0.4,fontFace:FONT,fontSize:10,bold:true,color:INK,margin:0,valign:'middle'});
-      s.addShape(pptx.ShapeType.line,{x:0,y:0.88,w:13.33,h:0,line:{color:INK,width:0.75}});
-      if(!page.length){
-        s.addText('No booked or held meetings with a company name yet.',{x:0.47,y:1.2,w:12,h:0.5,fontFace:FONT,fontSize:12,color:GRAY,margin:0});
-        return;
-      }
-      var head=HEADS.map(function(h,i){ return {text:h,options:{fill:{color:HEAD},bold:true,align:'center',border:[{type:'solid',pt:1.5,color:LINE},i===HEADS.length-1?none:thin,thin,i===0?none:thin]}}; });
-      var body=page.map(function(r,ri){
-        var last=ri===page.length-1;
-        return r.cells.map(function(runs,ci){
-          return {text:finish(runs),options:{valign:'top',border:[thin,ci===HEADS.length-1?none:thin,last?{type:'solid',pt:1.5,color:LINE}:thin,ci===0?none:thin]}};
-        });
-      });
-      s.addTable([head].concat(body),{x:0.47,y:1.08,w:12.4,colW:colW,
-        rowH:[0.4].concat(page.map(function(r){ return r.lines*LH+PAD; })),
-        fontFace:FONT,fontSize:9.5,color:INK,valign:'middle',margin:[0.05,0.1,0.05,0.1]});
-    });
+    pTable(pptx,ctx,'업체별 연락처',right,
+      [{h:'업체',w:2.0},{h:'미팅 일정',w:2.6},{h:'Point of Contact',w:2.7},{h:'추가 참석자',w:3.13},{h:'장소',w:1.9}],
+      rows,'아직 업체명이 있는 미팅이 없습니다.');
   }
+  // ---- Follow-ups: open ones first ----
+  function pFollowups(pptx,ctx){
+    var rows=[], open=0, done=0;
+    fuMeetings().forEach(function(m){
+      if(who && m.people.indexOf(who)<0) return;
+      m.info.followups.forEach(function(f){
+        if(f.done) done++; else open++;
+        rows.push({done:!!f.done,cells:[
+          [pL(f.done?'■  완료':'□  진행',{bold:true,color:f.done?LGC.mute:LGC.red})],
+          [pL(f.text,{color:f.done?LGC.mute:LGC.ink})],
+          f.owner?[pL(ownerName(f.owner),{color:f.done?LGC.mute:LGC.ink})]:[],
+          [pL(m.info.company||'Meeting',{bold:true,color:f.done?LGC.mute:LGC.ink}),pL(dayLabel(m.day)+'  '+fmt(m.start),{fontSize:8,color:LGC.gray})]
+        ]});
+      });
+    });
+    rows.sort(function(a,b){ return a.done-b.done; });
+    pTable(pptx,ctx,'Follow-up 현황',rows.length?'진행 '+open+'  ·  완료 '+done:'',
+      [{h:'상태',w:1.1},{h:'항목',w:6.0},{h:'담당',w:2.0},{h:'업체 · 미팅',w:3.23}],
+      rows,'등록된 Follow-up이 없습니다.');
+  }
+  // ---- Partner DB: every contact in the contact book, grouped by company ----
+  function pPartnerDb(pptx,ctx){
+    var list=allContacts(), last=null, cos={};
+    var rows=list.map(function(c){
+      var co=c.company||'(회사 미기재)', first=co!==last; last=co; cos[co]=1;
+      return {cells:[first?[pL(co,{bold:true})]:[pL(' ')],[pL(c.name,{bold:true})],c.email?[pL(c.email)]:[],c.phone?[pL(c.phone)]:[],c.address?[pL(c.address,{color:LGC.gray})]:[]]};
+    });
+    pTable(pptx,ctx,'Partner DB',list.length?list.length+'명  ·  '+Object.keys(cos).length+'개 업체':'',
+      [{h:'업체',w:2.4},{h:'이름',w:2.2},{h:'Email',w:3.2},{h:'Phone',w:1.7},{h:'장소',w:2.83}],
+      rows,'연락처가 없습니다. Contacts에서 추가하세요.');
+  }
+  var PPT_SECS=[['sWeek','week'],['sDays','days'],['sCo','co'],['sFu','fu'],['sDb','db']];
   function openPptDialog(){
     if(snap()!==savedSnap){ msg('Save or discard your changes before exporting.',true); return; }
     var m={}; try{ m=JSON.parse(store('ces27-ppt-meals')||'{}'); }catch(e){}
     $('mBreakfast').value=m.breakfast!=null?m.breakfast:'';
     $('mLunch').value=m.lunch!=null?m.lunch:'12:00 ~ 13:00 중식';
     $('mDinner').value=m.dinner!=null?m.dinner:'';
-    $('pptDlg').showModal(); $('mBreakfast').focus();
+    var sec=m.sec||{week:1,days:1,co:1,fu:1,db:0};
+    PPT_SECS.forEach(function(x){ $(x[0]).checked=!!sec[x[1]]; });
+    $('pptDlg').showModal(); $('sWeek').focus();
   }
-  async function exportPpt(meals){
+  async function exportPpt(opt){
     msg('Building PowerPoint…');
     try{ await loadPptLib(); }catch(e){ msg('Could not load the PowerPoint library. Check your connection and try again.',true); return; }
-    var now=new Date();
+    var now=new Date(), ctx={n:1}, right=updatedText(now)+(ONE?'  ·  '+VT[0].name:'');
     var pptx=new PptxGenJS(); pptx.layout='LAYOUT_WIDE'; // 13.33 x 7.5 in
-    buildSlide(pptx, meals, now);
-    buildContactSlides(pptx, now);
+    pptx.company='LG Electronics'; pptx.title='CES 2027 Partner Meeting Schedule';
+    pCover(pptx,now);
+    if(opt.sec.week) pWeek(pptx,ctx,opt.meals,right);
+    if(opt.sec.days) pDays(pptx,ctx,right);
+    if(opt.sec.co) pCompanies(pptx,ctx,right);
+    if(opt.sec.fu) pFollowups(pptx,ctx);
+    if(opt.sec.db) pPartnerDb(pptx,ctx);
     var stamp=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
-    try{ await pptx.writeFile({fileName:'LG_RnD_CES2027_Partner_Meetings_'+stamp+'.pptx'}); msg('PowerPoint downloaded.'); }
+    try{ await pptx.writeFile({fileName:'LG_CES2027_Partner_Meetings_'+stamp+'.pptx'}); msg('PowerPoint downloaded.'); }
     catch(e){ msg('Could not create the PowerPoint file. Try again.',true); }
   }
   $('pptBtn').addEventListener('click',openPptDialog);
   $('pptCancel').addEventListener('click',function(){ $('pptDlg').close(); });
   $('pptForm').addEventListener('submit',function(e){
     e.preventDefault();
-    var meals={breakfast:$('mBreakfast').value.trim(),lunch:$('mLunch').value.trim(),dinner:$('mDinner').value.trim()};
-    store('ces27-ppt-meals',JSON.stringify(meals));
-    $('pptDlg').close(); exportPpt(meals);
+    var opt={breakfast:$('mBreakfast').value.trim(),lunch:$('mLunch').value.trim(),dinner:$('mDinner').value.trim(),sec:{}};
+    PPT_SECS.forEach(function(x){ if($(x[0]).checked) opt.sec[x[1]]=1; });
+    store('ces27-ppt-meals',JSON.stringify(opt));
+    $('pptDlg').close(); exportPpt({meals:opt,sec:opt.sec});
+  });
+  // ---- Partner DB as a CSV file that opens in Excel (the rows in the Contacts dialog, unsaved edits included) ----
+  $('conCsv').addEventListener('click',function(){
+    function q(v){ v=String(v||''); return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }
+    var rows=[].map.call($('conRows').querySelectorAll('.crow'),function(r){ return CF.map(function(f){ return r.querySelector('[data-f='+f+']').value.trim(); }); })
+      .filter(function(v){ return v[0]; })
+      .sort(function(a,b){ return (a[1]||'~').localeCompare(b[1]||'~') || a[0].localeCompare(b[0]); });
+    if(!rows.length){ conMsg('No contacts to download yet.'); return; }
+    var csv='\uFEFF'+[['Name','Company','Email','Phone','Location']].concat(rows).map(function(v){ return v.map(q).join(','); }).join('\r\n');
+    var a=document.createElement('a'), now=new Date();
+    a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    a.download='LG_CES2027_Partner_DB_'+now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())+'.csv';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(a.href); },2000);
+    conMsg(rows.length+' contact'+(rows.length>1?'s':'')+' downloaded. The file opens in Excel, and its rows can be pasted back here.');
   });
   // A small "Admin" button in the top-right corner opens a compact login popover.
   // Once unlocked, all controls live in the orange admin bar.
