@@ -6,6 +6,10 @@
 // Setup (once): Cloudflare dashboard > Workers & Pages > Create > Worker, paste this file, Deploy.
 // Then Settings > Variables and Secrets > add a Secret named GH_TOKEN: a GitHub fine-grained token with
 // access to chococula/CES2027 only and the permission Contents: Read and write.
+//
+// Teams alert (optional): in the Teams channel, ... > Workflows > "Post to a channel when a webhook request is
+// received", copy the URL it gives, and add it here as a Secret named TEAMS_WEBHOOK. Each new request then posts
+// "New meeting request: <day> <time>" there. Only the day and time go out; the details stay encrypted.
 
 const REPO = 'chococula/CES2027';
 const FILE = 'slots.json';
@@ -18,6 +22,30 @@ const MAX_PENDING = 150;                            // requests waiting for an a
 const PER_IP_PER_HOUR = 6;
 
 const API = `https://api.github.com/repos/${REPO}/contents/${FILE}`;
+const PAGE = 'https://chococula.github.io/CES2027/';
+
+function hm(m) { return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+function dayLabel(d) {
+  const p = d.split('-').map(Number), t = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+  return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][t.getUTCDay()] + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][p[1] - 1] + ' ' + p[2];
+}
+// Posts an Adaptive Card to a Teams Workflows webhook. Failures are ignored: the request is already saved.
+async function notifyTeams(url, d, s, e, pending) {
+  const when = dayLabel(d) + ' ' + hm(s) + '–' + hm(e) + ' PST';
+  const card = {
+    type: 'AdaptiveCard', $schema: 'http://adaptivecards.io/schemas/adaptive-card.json', version: '1.4',
+    body: [
+      { type: 'TextBlock', text: 'New CES 2027 meeting request', weight: 'Bolder', size: 'Medium' },
+      { type: 'TextBlock', text: when, wrap: true },
+      { type: 'TextBlock', text: pending + ' request' + (pending > 1 ? 's' : '') + ' waiting. Sign in as admin to see the partner and approve.', wrap: true, isSubtle: true }
+    ],
+    actions: [{ type: 'Action.OpenUrl', title: 'Open calendar', url: PAGE }]
+  };
+  try {
+    await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'message', text: 'New CES 2027 meeting request: ' + when, attachments: [{ contentType: 'application/vnd.microsoft.card.adaptive', contentUrl: null, content: card }] }) });
+  } catch (err) { /* ignore */ }
+}
 const seen = new Map();                             // ip -> [timestamps], best effort (per worker instance)
 
 function cors() {
@@ -39,7 +67,7 @@ function b64encodeUtf8(text) {
 function isB64(v, max) { return typeof v === 'string' && v.length > 0 && v.length <= max && /^[A-Za-z0-9+/=]+$/.test(v); }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors() });
     if (req.method !== 'POST') return reply({ error: 'Use POST.' }, 405);
     if (req.headers.get('Origin') !== ORIGIN) return reply({ error: 'Not allowed from this site.' }, 403);
@@ -77,7 +105,14 @@ export default {
         headers: Object.assign({ 'Content-Type': 'application/json' }, gh),
         body: JSON.stringify({ message: 'Meeting request from the public page', content: b64encodeUtf8(JSON.stringify(data, null, 2) + '\n'), sha: file.sha, branch: BRANCH })
       });
-      if (put.ok) { recent.push(now); seen.set(ip, recent); return reply({ ok: true, id }); }
+      if (put.ok) {
+        recent.push(now); seen.set(ip, recent);
+        if (env.TEAMS_WEBHOOK) {
+          const p = notifyTeams(env.TEAMS_WEBHOOK, b.d, s, e, reqs.length);
+          if (ctx && ctx.waitUntil) ctx.waitUntil(p); else await p;
+        }
+        return reply({ ok: true, id });
+      }
       if (put.status !== 409 && put.status !== 422) return reply({ error: 'The request could not be saved. Please try again.' }, 502);
       // someone saved at the same moment: read again and retry
     }
