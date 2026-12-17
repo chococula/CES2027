@@ -286,6 +286,13 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
 .hrow .ha{display:inline-block;font:700 10.5px var(--f-mono);letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:4px;margin-right:6px;background:var(--rule);color:var(--ink)}
 .hrow .ha.add{background:var(--booked-bg);color:var(--booked)} .hrow .ha.remove{background:#f8d7da;color:#842029}
 .histbar{display:flex;gap:8px}
+.slot.req{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--accent) 10%,var(--sheet)) 0 8px,var(--sheet) 8px 16px);color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--accent);cursor:pointer}
+.slot.req:disabled{cursor:default}
+.slot .rq{font:700 10px var(--f-mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);margin-bottom:2px}
+.panel #reqOpen{margin-top:10px}
+.hint{font-size:12.5px;color:var(--muted);margin:-6px 0 0}
+.btn.danger{color:#b42318;box-shadow:inset 0 0 0 1px #f0b4ae;margin-right:auto}
+.legend .lg-req{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--accent) 18%,var(--sheet)) 0 3px,var(--sheet) 3px 6px);box-shadow:inset 0 0 0 1px var(--accent)}
 .dlgmeta{font-size:12px;color:var(--muted);margin:-4px 0 0}
 .abtn.me{font-weight:700}
 .fuempty{color:var(--muted);font-size:14px}
@@ -313,6 +320,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     <button class="abtn" id="pplBtn" type="button" title="Add, rename or remove the people on the calendar">People</button>
     <button class="abtn" id="conBtn" type="button" title="Partner contact book: pick a name in a meeting and the rest fills in">Contacts</button>
     <button class="abtn" id="fuBtn" type="button" title="Every follow-up still open, across all meetings">Follow-ups</button>
+    <button class="abtn alert" id="reqsBtn" type="button" hidden title="Open the next meeting request from a partner">Requests</button>
     <button class="abtn" id="histBtn" type="button" title="Who changed what, newest first">History</button>
     <button class="abtn" id="pptBtn" type="button" title="Download the schedule, contacts, follow-ups and Partner DB as LG style PowerPoint slides">Export PPT</button>
     <button class="abtn" id="logoutBtn" type="button" title="Exit and forget the token on this browser">Lock</button>
@@ -352,11 +360,12 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     <span><i class="lg-am"></i>Morning 7–12</span>
     <span><i class="lg-pm"></i>Afternoon 12–5</span>
     <span><i class="lg-eve"></i>Evening 5–9</span>
+    <span><i class="lg-req"></i>Requested</span>
     <span class="status" id="loadStatus">Loading latest bookings…</span>
   </div>
   <div class="board-scroll"><div class="board" id="board"></div></div>
   <div class="cards" id="cards"></div>
-  <div class="panel"><p id="pickText">No slot selected yet. Pick an open block above.</p></div>
+  <div class="panel"><p id="pickText">No slot selected yet. Pick an open block above.</p><button class="btn" type="button" id="reqOpen" hidden>Request this meeting</button></div>
   <p class="foot" id="updated"></p>
 </div>
 
@@ -404,6 +413,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     <p class="reqnote"><span class="req">*</span> Required for Booked and Tentatively held: point of contact, email or phone (at least one), and location.</p>
     <p class="dlg-msg" id="dlgMsg" hidden></p>
     <div class="dlg-btns">
+      <button class="btn ghost danger" type="button" id="dlgDecline" hidden>Decline request</button>
       <button class="btn ghost" type="button" id="dlgCancel">Cancel</button>
       <button class="btn" type="submit" id="dlgApply">Apply</button>
     </div>
@@ -442,6 +452,28 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       <button class="btn ghost" type="button" id="vaultOff">Turn off</button>
       <button class="btn ghost" type="button" id="vaultCancel">Cancel</button>
       <button class="btn" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="reqDlg">
+  <form id="reqForm" method="dialog">
+    <h3>Request a meeting</h3>
+    <p class="when" id="reqWhen"></p>
+    <p class="hint">Your details are encrypted in this browser; only the LG team can read them. We confirm by email.</p>
+    <div class="field"><label for="rCo">Company <span class="req" aria-hidden="true">*</span></label><input id="rCo" type="text" autocomplete="organization" required></div>
+    <div class="field"><label for="rName">Your name <span class="req" aria-hidden="true">*</span></label><input id="rName" type="text" autocomplete="name" required></div>
+    <div class="grid2">
+      <div class="field"><label for="rEmail">Email <span class="req" aria-hidden="true">*</span></label><input id="rEmail" type="email" autocomplete="email" required></div>
+      <div class="field"><label for="rPhone">Phone</label><input id="rPhone" type="tel" autocomplete="tel"></div>
+    </div>
+    <div class="field"><label for="rAddr">Preferred place</label><input id="rAddr" type="text" placeholder="Booth, hotel suite, meeting room or video link"></div>
+    <div class="field"><label for="rAtt">Other attendees</label><textarea id="rAtt" rows="2" placeholder="One per line: name, email"></textarea></div>
+    <div class="field"><label for="rNote">Topic</label><textarea id="rNote" rows="3" placeholder="What would you like to discuss?"></textarea></div>
+    <p class="dlg-msg" id="reqMsg" hidden></p>
+    <div class="dlg-btns">
+      <button class="btn ghost" type="button" id="reqCancel">Cancel</button>
+      <button class="btn" type="submit" id="reqSend">Send request</button>
     </div>
   </form>
 </dialog>
@@ -527,6 +559,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   "repo": "chococula/CES2027",
   "branch": "main",
   "file": "slots.json",
+  "requestUrl": "",
   "tz": "PST (UTC−8)",
   "days": ["2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08", "2027-01-09"],
   "startHour": 7,
@@ -542,9 +575,12 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   var API = 'https://api.github.com/repos/'+C.repo+'/contents/'+C.file;
   var DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  var LABEL = {open:'Open', booked:'Booked', hold:'Held', busy:'Unavailable'};
+  var LABEL = {open:'Open', booked:'Booked', hold:'Held', busy:'Unavailable', req:'Requested'};
   // People are the calendar's columns (one per person per day). "who" narrows the view to one person (?who=<id>).
   var ALL = '*';   // the merged "Everyone" column
+  // Meeting requests from partners (public page -> request worker -> slots.json "requests"): times are public,
+  // the partner's details are encrypted with the calendar's public key; only admins hold the private key.
+  var requests = [], reqKey = null, reqPrivBlob = null, reqPriv = null, reqInfo = {}, reqApproved = {};
   var log = [];        // change history (admin only, decrypted): [{t,by,dev,a,mid,what,ch}], oldest first
   var contacts = [];   // partner contact book (admin only, decrypted)
   var vault = null;    // login-password vault as stored (encrypted)
@@ -627,7 +663,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   function softOf(info,st){ return st==='booked' && blank(info.company) ? ['company'] : []; }
   function missingOf(info,st){ return softOf(info,st).concat(mustOf(info,st)); }
   function sorted(o){var r={};Object.keys(o).sort().forEach(function(k){r[k]=o[k]});return r}
-  function snap(){return JSON.stringify({s:sorted(slots),d:sorted(details),p:people,c:contacts,v:vault,x:sorted(exact)})}
+  function snap(){return JSON.stringify({s:sorted(slots),d:sorted(details),p:people,c:contacts,v:vault,x:sorted(exact),q:requests.map(function(r){ return r.id; }).sort(),k:reqKey})}
   function savedOf(k){try{var o=JSON.parse(savedSnap);return JSON.stringify([o.s[k]||'open',o.d[k]||null])}catch(e){return ''}}
   function store(k,v){try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v);}catch(e){return null}}
   function whenText(k){var t=k.split('|')[0], r=k.split('|')[1], d=r.slice(0,10), m=keyMin(k), p=parts(d);
@@ -709,6 +745,11 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       });
     });
     if(who) list=list.filter(function(mt){ return mt.people.indexOf(who)>=0; });
+    requests.forEach(function(r){
+      if(r.d!==d) return;
+      var cs=Math.floor(r.s/STEP)*STEP, ce=Math.ceil(r.e/STEP)*STEP;
+      list.push({d:d,s:Math.max(hours[0],cs),e:Math.min(C.endHour*60,ce),t0:r.s,t1:r.e,st:'req',info:admin?(reqInfo[r.id]||{}):null,people:[],keys:[],req:r});
+    });
     list.sort(function(a,b){ return a.s-b.s || b.e-a.e; });
     // Meetings that overlap form a group and get a lane each inside it, like Google Calendar: a group of 2 shares
     // the day's width in halves, a group of 3 in thirds, and a meeting that overlaps nothing keeps the full width.
@@ -728,7 +769,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   function meetBtn(mt,suffix){
     var info=mt.info||{}, st=mt.st;
     var changed=admin && mt.keys.some(function(x){ return savedOf(x)!==JSON.stringify([state(x),details[x]||null]); });
-    var miss=admin? missingOf(info,st) : [];
+    var miss=(admin&&!mt.req)? missingOf(info,st) : [];
     var b=el('button','slot '+st+(changed?' changed':'')+(miss.length&&!changed?' incomplete':''));
     b.type='button'; b.id='mt-'+mt.d+'-'+mt.s+'-'+mt.lane+suffix;
     var range=fmt(mt.t0)+'–'+fmt(mt.t1);
@@ -749,6 +790,11 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     if(miss.length) b.appendChild(el('span','miss','Missing: '+miss.map(function(f){return REQ_LABEL[f]}).join(', ')));
     var p=parts(mt.d);
     b.setAttribute('aria-label',p.dow+' '+p.mon+' '+p.day+', '+range+', '+LABEL[st]+(admin&&info.company?', '+info.company:'')+(lg?', LG: '+lg:''));
+    if(mt.req && admin){
+      b.insertBefore(el('span','rq','Partner request · click to approve'),b.firstChild);
+      b.addEventListener('click',function(){ openRequestEditor(mt); });
+      return b;
+    }
     if(!admin){ b.disabled=true; return b; }
     b.classList.add('mtb'); b.dataset.d=mt.d; b.dataset.s=mt.s; b.dataset.e=mt.e;
     b.addEventListener('pointerdown',function(ev){ startMove(ev,mt,b); });
@@ -1005,7 +1051,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
         maxSize=Math.max(maxSize,g.size);
         g.list.forEach(function(mt){
           var c=el('div','cell'+(mt.s%60?' half':'')+edgeOf(mt.lane,g.size)+band(mt.s)); c.appendChild(meetBtn(mt,''));
-          if(admin) c.appendChild(overBtn(mt));
+          if(admin && !mt.req) c.appendChild(overBtn(mt));
           board.appendChild(place(c,(3+(mt.s-hours[0])/STEP)+' / span '+((mt.e-mt.s)/STEP),gcol(mt.lane,g.size)));
         });
       });
@@ -1045,6 +1091,8 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     }
     else pt.textContent=admin?'Admin view. Click a block to edit it, or drag across slots to book a time range. Partners see Booked slots without any company or contact details.'
                              :'No time selected yet. Click an open slot, or drag down a column to choose a longer window.';
+    $('reqOpen').hidden=!(picked && canRequest());
+    if(admin){ var nq=requests.length; $('reqsBtn').hidden=!nq; $('reqsBtn').textContent='Requests ('+nq+')'; }
     var u=remote&&remote.updated;
     $('updated').textContent=(u?'Last updated '+new Date(u).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'})+' PT. ':'')+'Times shown in '+C.tz+'.';
     var dirty=snap()!==savedSnap;
@@ -1081,7 +1129,12 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       log=Array.isArray(lg)?lg:[];
       vault=remote.vault||null;
       exact=remote.exact||{};
+      requests=Array.isArray(remote.requests)?remote.requests:[];
+      var pendingKey=reqKey&&!remote.reqKey?{k:reqKey,b:reqPrivBlob}:null;   // made here but not saved yet
+      reqKey=remote.reqKey||null; reqPrivBlob=remote.reqPriv||null;
       savedSnap=snap();
+      if(pendingKey){ reqKey=pendingKey.k; reqPrivBlob=pendingKey.b; }
+      if(admin&&pass) await openRequests();
       if(admin && restoreDraft()) msg('Restored edits from this browser that were not saved yet. Press Save bookings to store them.',true);
       status.textContent=''; status.className='status';
     }catch(e){
@@ -1114,6 +1167,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
           :'Click a block to edit, or drag across slots to set a time range. Apply saves to GitHub.');
       await load();
       showMe(); if(!me()) askMe();
+      if(!reqKey){ await makeRequestKey(); save(); }
       if(setupMode() && !vault) $('vaultBtn').click();
     }catch(e){
       token=null; store('ces27-admin-token',null); store('ces27-admin-pass',null);
@@ -1150,13 +1204,13 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   function showTokenFields(show){ $('tokenFields').hidden=!show; $('pwInput').hidden=show; }
   ['pwInput','tokenInput','passInput'].forEach(function(id){ $(id).addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); $('loginBtn').click(); } }); });
   $('logoutBtn').addEventListener('click',function(){
-    token=null; pass=null; admin=false; details={}; contacts=[]; log=[];
+    token=null; pass=null; admin=false; details={}; contacts=[]; log=[]; reqPriv=null; reqInfo={};
     store('ces27-admin-token',null); store('ces27-admin-pass',null); store('ces27-draft',null);
     $('tokenInput').value=''; $('passInput').value=''; $('pwInput').value='';
     $('adminToggle').hidden=false; msg('');
     load();
   });
-  $('discardBtn').addEventListener('click',function(){ var o=JSON.parse(savedSnap); slots=o.s; details=o.d; people=o.p||[]; contacts=o.c||[]; vault=o.v||null; exact=o.x||{}; syncPeople(); render(); msg('Changes discarded.'); });
+  $('discardBtn').addEventListener('click',function(){ var o=JSON.parse(savedSnap); slots=o.s; details=o.d; people=o.p||[]; contacts=o.c||[]; vault=o.v||null; exact=o.x||{}; requests=((remote&&remote.requests)||[]).filter(function(r){ return (o.q||[]).indexOf(r.id)>=0; }); syncPeople(); render(); msg('Changes discarded.'); });
 
   function fillTimes(sel,list,val){
     sel.textContent='';
@@ -1172,6 +1226,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     var info=mt?(mt.info||{}):{}, st=mt?mt.st:'booked';
     var group=mt?mt.people.slice():(who?[who]:[]);
     editing={d:d,s:s,e:e,old:mt?mt.keys.slice():[],mid:(mt&&info.mid)||null}; clashWarned=false;
+    $('dlgDecline').hidden=true;
     var p=parts(d);
     $('dlgTitle').textContent=mt?'Edit meeting':'New meeting'; $('dlgWhen').textContent=p.dow+' '+p.mon+' '+p.day+' · '+C.tz;
     var pl=$('pplList'); pl.textContent='';
@@ -1402,6 +1457,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       if(ns!==cs || ne!==ce) exact[key(p,E.d,cs,l)]=[ns,ne];
     });
     if(dbl.length) doneMsg='Saved. Double-booked: '+dbl.join(', ')+' (shown side by side).';
+    if(E.req && st!=='open'){ reqApproved[E.req]=true; requests=requests.filter(function(r){ return r.id!==E.req; }); doneMsg='Request approved and booked. Let the partner know by email.'; }
     $('dlg').close(); render();
     if(isMeeting(st)) learnContacts(info);
     save();  // every Apply is written to GitHub straight away
@@ -1622,7 +1678,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       var now=new Date().toISOString(), who=me()||'Unknown', dev=deviceName();
       var newLog=log.concat(changeEntries().map(function(x){ return Object.assign({t:now,by:who,dev:dev},x); })).slice(-3000);
       var lblob=newLog.length? await encryptDetails(newLog,pass,(remote&&(remote.details||remote.contacts))) : null;
-      var body={people:people,slots:sorted(slots),details:blob,contacts:cblob,vault:vault,exact:sorted(exact),log:lblob,updated:now};
+      var body={people:people,slots:sorted(slots),details:blob,contacts:cblob,vault:vault,exact:sorted(exact),log:lblob,requests:requests,reqKey:reqKey,reqPriv:reqPrivBlob,updated:now};
       var payload={message:'Update CES 2027 bookings ('+who+')',content:textb64(JSON.stringify(body,null,2)+'\n'),branch:C.branch};
       if(sha) payload.sha=sha;
       var r=await fetch(API,{method:'PUT',headers:Object.assign(headers(),{'Content-Type':'application/json'}),body:JSON.stringify(payload)});
@@ -1633,7 +1689,9 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
         msg(doneMsg||'Saved to GitHub. Partners see Booked when they open or refresh the page; the details stay encrypted.'); doneMsg=null;
       } else if((r.status===409||r.status===422) && !retried){
         // someone saved in between: load theirs, re-apply only my edits on top, save once more
-        var ch=localChanges(), lp=peopleChanged()?people:null, lc=contactsChanged()?contacts:null; await load(); applyChanges(ch); if(lp){ people=lp; syncPeople(); } if(lc) contacts=lc; render(); saving=false; await save(true); return;
+        var ch=localChanges(), lp=peopleChanged()?people:null, lc=contactsChanged()?contacts:null;
+        var lq=(JSON.parse(savedSnap).q||[]).filter(function(id){ return !requests.some(function(r){ return r.id===id; }); });
+        await load(); applyChanges(ch); requests=requests.filter(function(r){ return lq.indexOf(r.id)<0; }); if(lp){ people=lp; syncPeople(); } if(lc) contacts=lc; render(); saving=false; await save(true); return;
       } else {
         doneMsg=null; render();
         var why=(r.status===401||r.status===403||r.status===404)?' The GitHub token may not have write access to '+C.repo+' (Contents: Read and write).':'';
@@ -1643,6 +1701,89 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     if(saveAgain){ saveAgain=false; save(); }
   }
   $('saveBtn').addEventListener('click',function(){ save(); });
+
+  // ---- Partner meeting requests ----
+  // Key pair: the public key (plain, in slots.json) encrypts a partner's details in their browser; the private key is
+  // stored encrypted with the admin passphrase, like the meeting details.
+  async function makeRequestKey(){
+    var kp=await crypto.subtle.generateKey({name:'RSA-OAEP',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['encrypt','decrypt']);
+    reqKey=await crypto.subtle.exportKey('jwk',kp.publicKey);
+    reqPrivBlob=await encryptDetails(await crypto.subtle.exportKey('jwk',kp.privateKey),pass,remote&&(remote.details||remote.contacts));
+    reqPriv=kp.privateKey;
+  }
+  async function openRequests(){
+    reqInfo={};
+    if(!requests.length || !reqPrivBlob) return;
+    try{
+      if(!reqPriv) reqPriv=await crypto.subtle.importKey('jwk',await decryptDetails(reqPrivBlob,pass),{name:'RSA-OAEP',hash:'SHA-256'},false,['decrypt']);
+      for(var i=0;i<requests.length;i++){
+        var r=requests[i];
+        try{
+          var raw=await crypto.subtle.decrypt({name:'RSA-OAEP'},reqPriv,fromB64(r.enc.k));
+          var k=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+          var pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:fromB64(r.enc.iv)},k,fromB64(r.enc.ct));
+          reqInfo[r.id]=JSON.parse(new TextDecoder().decode(pt));
+        }catch(e){ reqInfo[r.id]={company:'(unreadable request)'}; }
+      }
+    }catch(e){ /* key unreadable: requests show without details */ }
+  }
+  async function sealRequest(info){
+    var pub=await crypto.subtle.importKey('jwk',remote.reqKey,{name:'RSA-OAEP',hash:'SHA-256'},false,['encrypt']);
+    var aes=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt']);
+    var iv=crypto.getRandomValues(new Uint8Array(12));
+    var ct=await crypto.subtle.encrypt({name:'AES-GCM',iv:iv},aes,new TextEncoder().encode(JSON.stringify(info)));
+    var wk=await crypto.subtle.encrypt({name:'RSA-OAEP'},pub,await crypto.subtle.exportKey('raw',aes));
+    return {k:toB64(new Uint8Array(wk)),iv:toB64(iv),ct:toB64(new Uint8Array(ct))};
+  }
+  function canRequest(){ return !admin && !!C.requestUrl && !!(remote&&remote.reqKey); }
+  function reqMsg(t){ var m=$('reqMsg'); m.hidden=!t; m.textContent=t||''; }
+  $('reqOpen').addEventListener('click',function(){
+    if(!picked) return;
+    var p=parts(picked.d); $('reqWhen').textContent=p.dow+' '+p.mon+' '+p.day+', '+fmt(picked.s)+'–'+fmt(picked.e)+' '+C.tz;
+    reqMsg(''); $('reqSend').disabled=false; $('reqDlg').showModal(); $('rCo').focus();
+  });
+  phoneInput($('rPhone'));
+  $('reqCancel').addEventListener('click',function(){ $('reqDlg').close(); });
+  $('reqForm').addEventListener('submit',async function(e){
+    e.preventDefault();
+    var info={company:$('rCo').value.trim(),name:$('rName').value.trim(),email:$('rEmail').value.trim(),phone:fmtPhone($('rPhone').value),address:$('rAddr').value.trim(),note:$('rNote').value.trim()};
+    if(!info.company||!info.name||!info.email){ reqMsg('Please fill in company, your name and email.'); return; }
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(info.email)){ reqMsg('Please check the email address.'); $('rEmail').focus(); return; }
+    var att=$('rAtt').value.split(/\r?\n/).map(function(l){ var v=l.split(/[,\t;]/).map(function(x){ return x.trim(); }); var o={}; if(v[0]) o.name=v[0]; if(v[1]) o.email=v[1]; if(v[2]) o.phone=fmtPhone(v[2]); return o; }).filter(function(o){ return o.name||o.email; });
+    if(att.length) info.attendees=att;
+    Object.keys(info).forEach(function(k){ if(!info[k]) delete info[k]; });
+    $('reqSend').disabled=true; reqMsg('Sending…');
+    try{
+      var r=await fetch(C.requestUrl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({d:picked.d,s:picked.s,e:picked.e,enc:await sealRequest(info)})});
+      var j=await r.json().catch(function(){ return {}; });
+      if(!r.ok){ reqMsg(j.error||'The request could not be sent. Please try again.'); $('reqSend').disabled=false; return; }
+      $('reqDlg').close(); $('reqForm').reset(); picked=null;
+      await load();
+      $('pickText').textContent='Thank you. Your request was sent; it shows as Requested on the calendar until we confirm by email.';
+    }catch(err){ reqMsg('No connection. Please try again.'); $('reqSend').disabled=false; }
+  });
+  // Admin: a request opens the editor filled in with the partner's details; Apply books it, Decline removes it.
+  function openRequestEditor(mt){
+    var r=mt.req, info=reqInfo[r.id]||{};
+    openEditor(mt.d,r.s,r.e,null);
+    editing.req=r.id;
+    $('dlgTitle').textContent='Meeting request';
+    $('fCo').value=info.company||''; $('fName').value=info.name||''; $('fEmail').value=info.email||''; $('fPhone').value=fmtPhone(info.phone||'');
+    $('fAddr').value=info.address||''; $('fNote').value=info.note||''; setAtts(info.attendees);
+    $('dlgMeta').textContent='Requested on the public page · '+whenLocal(r.at)+'. Pick the LG attendees and press Apply to book it.'; $('dlgMeta').hidden=false;
+    $('dlgDecline').hidden=false;
+  }
+  $('dlgDecline').addEventListener('click',function(){
+    var id=editing&&editing.req; if(!id) return;
+    if(!confirm('Decline this request? It is removed from the calendar. Remember to let the partner know by email.')) return;
+    requests=requests.filter(function(r){ return r.id!==id; });
+    $('dlg').close(); doneMsg='Request declined and removed.'; render(); save();
+  });
+  $('reqsBtn').addEventListener('click',function(){
+    var r=requests.slice().sort(function(a,b){ return (a.d+fmt(a.s)).localeCompare(b.d+fmt(b.s)); })[0]; if(!r) return;
+    var mt=meetingsOn(r.d).list.filter(function(x){ return x.req && x.req.id===r.id; })[0];
+    if(mt) openRequestEditor(mt);
+  });
 
   // ---- Who changed what ----
   // Everyone signs in with the same password, so each device keeps the name its user picked. Browsers do not let a page
@@ -1729,6 +1870,12 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     Object.keys(nc).forEach(function(k){ if(!oc[k]) cch.push('Added: '+nc[k].name); else if(JSON.stringify(oc[k])!==JSON.stringify(nc[k])) cch.push('Edited: '+nc[k].name); });
     Object.keys(oc).forEach(function(k){ if(!nc[k]) cch.push('Removed: '+oc[k].name); });
     if(cch.length) out.push({a:'edit',what:'Contacts',ch:cch.slice(0,30).concat(cch.length>30?['… and '+(cch.length-30)+' more']:[])});
+    (o.q||[]).forEach(function(id){
+      if(requests.some(function(r){ return r.id===id; })) return;
+      var r=((remote&&remote.requests)||[]).filter(function(x){ return x.id===id; })[0], inf=reqInfo[id]||{};
+      var w=r?' · '+parts(r.d).dow+' '+parts(r.d).mon+' '+parts(r.d).day+' '+fmt(r.s)+'–'+fmt(r.e):'';
+      out.push({a:reqApproved[id]?'add':'remove',what:'Request: '+(inf.company||'Partner')+w,ch:[reqApproved[id]?'Approved and booked':'Declined']});
+    });
     if(JSON.stringify(o.v||null)!==JSON.stringify(vault||null)) out.push({a:'edit',what:'Admin login password',ch:[vault?'Set or changed':'Turned off']});
     return out;
   }
@@ -2100,7 +2247,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   function exitAdmin(){
     if(snap()!==savedSnap){ msg('Unsaved changes. Save or discard them first.',true); return; }
     // back to the partner view; the saved login stays, so the next "Admin" click unlocks straight away
-    admin=false; token=null; pass=null; details={}; contacts=[];
+    admin=false; token=null; pass=null; details={}; contacts=[]; log=[]; reqPriv=null; reqInfo={};
     $('adminToggle').hidden=false; msg('');
     if(location.hash==='#admin'||location.hash==='#setup') history.replaceState(null,'',location.pathname+location.search);
     load();
