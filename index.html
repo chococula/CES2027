@@ -1884,7 +1884,8 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     $('cfWhen').textContent=co+' · '+when;
     $('cfTo').textContent=to.length?to.map(function(a){ return a.name?a.name+' <'+a.email+'>':a.email; }).join(', '):'(no email address in this meeting)';
     var q=function(o){ return Object.keys(o).map(function(k){ return k+'='+encodeURIComponent(o[k]); }).join('&'); };
-    $('cfOwa').href='https://outlook.office.com/calendar/0/deeplink/compose?'+q({path:'/calendar/action/compose',rru:'addevent',subject:subject,body:body,location:cf.loc,startdt:isoLocal(d,t0),enddt:isoLocal(d,t1),to:to.map(function(a){ return a.email; }).join(',')});
+    // Outlook on the web reads the body as HTML and drops plain newlines, so lines are joined with <br>.
+    $('cfOwa').href='https://outlook.office.com/calendar/0/deeplink/compose?'+q({path:'/calendar/action/compose',rru:'addevent',subject:subject,body:body.split('\n').map(function(l){ return l.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }).join('<br>'),location:cf.loc,startdt:isoLocal(d,t0),enddt:isoLocal(d,t1),to:to.map(function(a){ return a.email; }).join(',')});
     // Addresses go in as typed ("@" not encoded: some mail apps keep "%40" literally); the requester in To, other
     // attendees in Cc, separated by ";" as Outlook expects.
     function addr(e){ return e.replace(/[^A-Za-z0-9@._+\-]/g,function(c){ return encodeURIComponent(c); }); }
