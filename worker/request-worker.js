@@ -110,6 +110,7 @@ export default {
       });
       if (put.ok) {
         recent.push(now); seen.set(ip, recent);
+        console.log('Request saved (worker v3). TEAMS_WEBHOOK secret:', env.TEAMS_WEBHOOK ? 'found' : 'MISSING');
         if (env.TEAMS_WEBHOOK) {
           const p = notifyTeams(env.TEAMS_WEBHOOK, b.d, s, e, reqs.length);
           if (ctx && ctx.waitUntil) ctx.waitUntil(p); else await p;
