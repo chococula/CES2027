@@ -42,9 +42,12 @@ async function notifyTeams(url, d, s, e, pending) {
     actions: [{ type: 'Action.OpenUrl', title: 'Open calendar', url: PAGE }]
   };
   try {
-    await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type: 'message', text: 'New CES 2027 meeting request: ' + when, attachments: [{ contentType: 'application/vnd.microsoft.card.adaptive', contentUrl: null, content: card }] }) });
-  } catch (err) { /* ignore */ }
+    // Shows in the worker's Logs: 202 = Teams accepted it; 401/403 = the workflow only allows tenant users
+    if (res.ok) console.log('Teams alert sent:', res.status, when);
+    else console.log('Teams alert failed:', res.status, (await res.text()).slice(0, 300));
+  } catch (err) { console.log('Teams alert error:', String(err)); }
 }
 const seen = new Map();                             // ip -> [timestamps], best effort (per worker instance)
 
