@@ -10,6 +10,9 @@
 // Teams alert (optional): in the Teams channel, ... > Workflows > "Post to a channel when a webhook request is
 // received", copy the URL it gives, and add it here as a Secret named TEAMS_WEBHOOK. Each new request then posts
 // "New meeting request: <day> <time>" there. Only the day and time go out; the details stay encrypted.
+// If the organization blocks anonymous webhooks (401 DirectApiAuthorizationRequired), use a Teams workflow with
+// the RSS trigger on https://github.com/chococula/CES2027/commits/main.atom instead: each request is a commit
+// titled "Meeting request from the public page: <day> <time> PST".
 
 const REPO = 'chococula/CES2027';
 const FILE = 'slots.json';
@@ -106,7 +109,7 @@ export default {
       const put = await fetch(API, {
         method: 'PUT',
         headers: Object.assign({ 'Content-Type': 'application/json' }, gh),
-        body: JSON.stringify({ message: 'Meeting request from the public page', content: b64encodeUtf8(JSON.stringify(data, null, 2) + '\n'), sha: file.sha, branch: BRANCH })
+        body: JSON.stringify({ message: 'Meeting request from the public page: ' + dayLabel(b.d) + ' ' + hm(s) + '–' + hm(e) + ' PST', content: b64encodeUtf8(JSON.stringify(data, null, 2) + '\n'), sha: file.sha, branch: BRANCH })
       });
       if (put.ok) {
         recent.push(now); seen.set(ip, recent);
