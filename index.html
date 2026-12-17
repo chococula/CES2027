@@ -294,6 +294,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
 .slot .rq{font:700 10px var(--f-mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);margin-bottom:2px}
 .panel #reqOpen{margin-top:10px}
 .cfto{margin:0;font-size:14px;word-break:break-word}
+.cfwarn{margin:0;padding:8px 10px;border-radius:8px;font-size:13px;background:color-mix(in srgb,var(--hold) 14%,var(--sheet));color:var(--ink)}
 .cfnote{margin:0;font-size:13px;color:var(--open);font-weight:600}
 .cfbtns{display:flex;flex-wrap:wrap;gap:8px}
 .cfbtns a.btn{text-decoration:none}
@@ -473,16 +474,17 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     <h3>Send confirmation</h3>
     <p class="when" id="cfWhen"></p>
     <div class="field"><label>To</label><p class="cfto" id="cfTo"></p></div>
+    <p class="cfwarn"><b>This does not send anything by itself.</b> Each button opens a ready-made draft; press <b>Send</b> in Outlook or your mail app to deliver it.</p>
     <div class="cfbtns">
-      <a class="btn" id="cfOwa" target="_blank" rel="noopener">Outlook invite</a>
-      <button class="btn ghost" type="button" id="cfIcs">Invite file (.ics)</button>
-      <a class="btn ghost" id="cfMail">Email draft</a>
+      <a class="btn" id="cfOwa" target="_blank" rel="noopener">Open invite in Outlook ↗</a>
+      <button class="btn ghost" type="button" id="cfIcs">Download invite (.ics)</button>
+      <a class="btn ghost" id="cfMail">Open email draft ↗</a>
       <button class="btn ghost" type="button" id="cfCopy">Copy text</button>
     </div>
-    <p class="hint"><b>Outlook invite</b> opens a new meeting in Outlook on the web with the partner, time, place and message filled in. <b>Invite file</b> does the same in desktop Outlook (open the file). <b>Email draft</b> opens a confirmation email in your mail app. Everything goes out from your own lge.com address after you check it and press Send.</p>
+    <p class="hint"><b>Open invite in Outlook</b>: a new meeting opens in Outlook on the web (new tab) with the partner, time, place and message filled in; press Send there and it lands in their calendar. <b>Download invite</b>: open the file in desktop Outlook, then Send. <b>Open email draft</b>: a confirmation email opens in your mail app, then Send. It goes out from your own lge.com address.</p>
     <details class="cfprev"><summary>Message</summary><pre id="cfText"></pre></details>
     <p class="cfnote" id="cfMsg" role="status" hidden></p>
-    <div class="dlg-btns"><button class="btn" type="button" id="cfClose">Done</button></div>
+    <div class="dlg-btns"><button class="btn ghost" type="button" id="cfClose">Close</button></div>
   </form>
 </dialog>
 
@@ -1909,8 +1911,9 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     a.href=URL.createObjectURL(new Blob([icsText()],{type:'text/calendar;charset=utf-8'}));
     a.download='CES2027_'+(cf.info.company||'meeting').replace(/[^\w-]+/g,'_')+'_'+cf.d+'_'+fmt(cf.t0).replace(':','')+'.ics';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(a.href); },2000);
-    var m=$('cfMsg'); m.hidden=false; m.textContent='Downloaded. Open the file: Outlook shows the meeting with the partner as attendees. Check it and press Send.';
+    var m=$('cfMsg'); m.hidden=false; m.textContent='Downloaded. Open the file in Outlook and press Send — until then nothing is sent.';
   });
+  ['cfOwa','cfMail'].forEach(function(id){ $(id).addEventListener('click',function(){ var m=$('cfMsg'); m.hidden=false; m.textContent=(id==='cfOwa'?'Outlook opened in a new tab.':'Your mail app opened the draft.')+' Press Send there — until then nothing is sent.'; }); });
   $('cfCopy').addEventListener('click',async function(){
     if(!cf) return; var m=$('cfMsg');
     try{ await navigator.clipboard.writeText('Subject: '+cf.subject+'\n\n'+cf.body); m.textContent='Copied.'; }catch(e){ m.textContent='Copy failed. Select the text under Message and copy it.'; }
