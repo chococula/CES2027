@@ -1889,8 +1889,8 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     $('cfTo').textContent=to.length?to.map(function(a){ return a.name?a.name+' <'+a.email+'>':a.email; }).join(', '):'(no email address in this meeting)';
     $('cfTo').textContent+=always.length?'  ·  Cc: '+always.join(', '):'';
     var q=function(o){ return Object.keys(o).map(function(k){ return k+'='+encodeURIComponent(o[k]); }).join('&'); };
-    // Outlook on the web takes the body as plain text ("<br>" shows literally), so lines are joined with CRLF;
-    // if it still shows on one line, the formatted copy on the clipboard fixes it (see copyFormatted).
+    // Outlook on the web takes the body as plain text: "<br>" shows literally and CR/LF turn into spaces, so a link
+    // cannot carry line breaks. The formatted copy on the clipboard (copyFormatted) restores them by pasting.
     var htmlBody=body.split('\n').join('\r\n');
     $('cfOwa').href='https://outlook.office.com/calendar/0/deeplink/compose?'+q({path:'/calendar/action/compose',rru:'addevent',subject:subject,body:htmlBody,location:cf.loc,startdt:isoLocal(d,t0),enddt:isoLocal(d,t1),to:to.map(function(a){ return a.email; }).concat(always).join(',')});
     // Addresses go in as typed ("@" not encoded: some mail apps keep "%40" literally); the requester in To, other
