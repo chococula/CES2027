@@ -18,7 +18,7 @@ const REPO = 'chococula/CES2027';
 const FILE = 'slots.json';
 const BRANCH = 'main';
 const ORIGIN = 'https://chococula.github.io';       // only the calendar page may send requests
-const DAYS = ['2027-01-02', '2027-01-03', '2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08', '2027-01-09'];
+const DAYS = ['2027-01-03', '2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08', '2027-01-09'];
 const START = 7 * 60, END = 21 * 60;               // minutes since midnight
 const MAX_LENGTH = 4 * 60;                          // longest request, minutes
 const MAX_PENDING = 150;                            // requests waiting for an admin
