@@ -138,6 +138,15 @@ body.moving,body.moving *{cursor:grabbing!important;user-select:none}
 .slot.busy{background:var(--busy-bg);color:var(--busy);cursor:default}
 .slot.busy .t{text-decoration:line-through}
 .slot.open:hover{box-shadow:inset 0 0 0 2px var(--open)}
+/* overlapping meetings share the day's width: tighter text in half / third lanes */
+.board > .cell{min-width:0}
+.board > .multi{padding:3px 2px}
+.board > .multi .slot{padding:4px 5px}
+.board > .multi .slot .t{white-space:normal;font-size:10.5px}
+.board > .multi .slot .co{font-size:11.5px}
+.board > .multi .slot .pp,.board > .multi .slot .lg,.board > .multi .slot .fu,.board > .multi .slot .miss{font-size:10.5px}
+.board > .l3 .slot .pp{display:none}
+.board > .multi .overadd{top:3px;right:3px;width:18px;height:18px;font-size:13px;line-height:18px}
 /* time picker in the editor */
 .tpick{position:relative}
 .tpick input{width:100%;padding-right:30px;box-sizing:border-box}
@@ -663,9 +672,18 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     });
     if(who) list=list.filter(function(mt){ return mt.people.indexOf(who)>=0; });
     list.sort(function(a,b){ return a.s-b.s || b.e-a.e; });
-    var laneEnd=[];
-    list.forEach(function(mt){ var l=0; while(l<laneEnd.length && laneEnd[l]>mt.s) l++; mt.lane=l; laneEnd[l]=mt.e; });
-    return {list:list, lanes:Math.max(1,laneEnd.length)};
+    // Meetings that overlap form a group and get a lane each inside it, like Google Calendar: a group of 2 shares
+    // the day's width in halves, a group of 3 in thirds, and a meeting that overlaps nothing keeps the full width.
+    // The day is cut into "lanes" grid tracks (the least common multiple of the group sizes) so every share is whole tracks.
+    var groups=[], g=null, tracks=1;
+    list.forEach(function(mt){
+      if(!g || mt.s>=g.e){ g={s:mt.s,e:mt.e,laneEnd:[],list:[]}; groups.push(g); }
+      var l=0; while(l<g.laneEnd.length && g.laneEnd[l]>mt.s) l++;
+      mt.lane=l; g.laneEnd[l]=mt.e; g.e=Math.max(g.e,mt.e); g.list.push(mt);
+    });
+    function gcd(a,b){ return b?gcd(b,a%b):a; }
+    groups.forEach(function(g){ g.size=g.laneEnd.length; tracks=tracks*g.size/gcd(tracks,g.size); });
+    return {list:list, groups:groups, lanes:tracks};
   }
   var laneBusy={};   // "day|lane" -> [[s,e],...] from the last render, for the public time picker
   function names(ids){ return ids.map(function(id){ return TRACK[id]; }).filter(Boolean).join(', '); }
@@ -919,12 +937,13 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     board.textContent=''; cards.textContent=''; totals.textContent=''; laneBusy={};
     var days=C.days.map(function(d){ return {d:d,M:meetingsOn(d)}; });
     var col=2, cols=['56px'];
+    // Every day is equally wide; when meetings overlap they share that width (2 lanes = half each).
     days.forEach(function(x){
       x.c0=col; col+=x.M.lanes;
-      var w=Math.max(admin?120:72, Math.round((admin?170:110)/x.M.lanes));
-      cols.push('repeat('+x.M.lanes+',minmax('+w+'px,1fr))');
+      cols.push('repeat('+x.M.lanes+',minmax(0,'+(1/x.M.lanes).toFixed(4)+'fr))');
     });
     board.style.gridTemplateColumns=cols.join(' ');
+    board.style.minWidth=(56+days.length*(admin?170:110))+'px';
     board.style.gridTemplateRows='auto auto repeat('+hours.length+', minmax('+(admin?34:28)+'px, auto))';
     board.appendChild(place(el('div','corner r1'),'1 / span 2','1'));
     days.forEach(function(x){
@@ -941,21 +960,27 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       board.appendChild(place(tc,String(3+hi),'1'));
     });
     days.forEach(function(x){
-      for(var l=0;l<x.M.lanes;l++){
-        var mine=x.M.list.filter(function(mt){ return mt.lane===l; });
-        laneBusy[x.d+'|L'+l]=mine.map(function(mt){ return [mt.s,mt.e]; });
-        var edge=l===0?' first':' second';
-        mine.forEach(function(mt){
-          var c=el('div','cell'+(mt.s%60?' half':'')+edge+band(mt.s)); c.appendChild(meetBtn(mt,''));
+      var T=x.M.lanes, maxSize=1;
+      function gcol(lane,size){ var w=T/size; return (x.c0+lane*w)+' / span '+w; }
+      function edgeOf(lane,size){ return (lane===0?' first':' second')+(size>1?' multi l'+Math.min(size,3):''); }
+      x.M.groups.forEach(function(g){
+        maxSize=Math.max(maxSize,g.size);
+        g.list.forEach(function(mt){
+          var c=el('div','cell'+(mt.s%60?' half':'')+edgeOf(mt.lane,g.size)+band(mt.s)); c.appendChild(meetBtn(mt,''));
           if(admin) c.appendChild(overBtn(mt));
-          board.appendChild(place(c,(3+(mt.s-hours[0])/STEP)+' / span '+((mt.e-mt.s)/STEP),String(x.c0+l)));
+          board.appendChild(place(c,(3+(mt.s-hours[0])/STEP)+' / span '+((mt.e-mt.s)/STEP),gcol(mt.lane,g.size)));
         });
-        hours.forEach(function(m){
-          if(mine.some(function(mt){ return mt.s<=m && mt.e>m; })) return;
-          var c=el('div','cell'+(m%60?' half':'')+edge+band(m)); c.appendChild(openBtn(x.d,l,m));
-          board.appendChild(place(c,String(3+(m-hours[0])/STEP),String(x.c0+l)));
-        });
-      }
+      });
+      for(var l=0;l<maxSize;l++) laneBusy[x.d+'|L'+l]=x.M.list.filter(function(mt){ return mt.lane===l; }).map(function(mt){ return [mt.s,mt.e]; });
+      // free half hours: full width, or the free lanes of an overlap group at that time
+      hours.forEach(function(m){
+        var g=x.M.groups.filter(function(g){ return g.s<=m && g.e>m; })[0], size=g?g.size:1;
+        for(var l=0;l<size;l++){
+          if(g && g.list.some(function(mt){ return mt.lane===l && mt.s<=m && mt.e>m; })) continue;
+          var c=el('div','cell'+(m%60?' half':'')+edgeOf(l,size)+band(m)); c.appendChild(openBtn(x.d,l,m));
+          board.appendChild(place(c,String(3+(m-hours[0])/STEP),gcol(l,size)));
+        }
+      });
       // phone: one card per day listing its meetings
       var card=el('div','daycard'), hd=dayHead(x.d), list=el('div','list');
       if(admin){ var add=el('button','dayadd','+ New'); add.type='button'; add.addEventListener('click',function(){ newMeetingAt(x.d); }); hd.appendChild(add); }
