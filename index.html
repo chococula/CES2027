@@ -474,6 +474,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     <h3>Send confirmation</h3>
     <p class="when" id="cfWhen"></p>
     <div class="field"><label>To</label><p class="cfto" id="cfTo"></p></div>
+    <div class="field" id="cfAltBox" hidden><label for="cfAlt">Times to suggest (one per line, edit freely)</label><textarea id="cfAlt" rows="4"></textarea></div>
     <p class="cfwarn"><b>This does not send anything by itself.</b> Each button opens a ready-made draft; press <b>Send</b> in Outlook or your mail app to deliver it.</p>
     <div class="cfbtns">
       <a class="btn" id="cfOwa" target="_blank" rel="noopener">Open invite in Outlook ↗</a>
@@ -481,7 +482,7 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       <a class="btn ghost" id="cfMail" target="_blank" rel="noopener">Open email in Outlook ↗</a>
       <button class="btn ghost" type="button" id="cfCopy">Copy text</button>
     </div>
-    <p class="hint"><b>Open invite in Outlook</b>: a new meeting opens in Outlook on the web (new tab) with the partner, time, place and message filled in; press Send there and it lands in their calendar. <b>Download invite</b>: open the file in desktop Outlook, then Send. <b>Open email in Outlook</b>: a confirmation email opens in Outlook on the web (new tab), then Send. It goes out from your own lge.com address. <a id="cfMailApp">Use my desktop mail app instead</a></p>
+    <p class="hint" id="cfHint"><b>Open invite in Outlook</b>: a new meeting opens in Outlook on the web (new tab) with the partner, time, place and message filled in; press Send there and it lands in their calendar. <b>Download invite</b>: open the file in desktop Outlook, then Send. <b>Open email in Outlook</b>: a confirmation email opens in Outlook on the web (new tab), then Send. It goes out from your own lge.com address. <a id="cfMailApp">Use my desktop mail app instead</a></p>
     <details class="cfprev"><summary>Message</summary><pre id="cfText"></pre></details>
     <p class="cfnote" id="cfMsg" role="status" hidden></p>
     <div class="dlg-btns"><button class="btn ghost" type="button" id="cfClose">Close</button></div>
@@ -1851,9 +1852,11 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
   }
   $('dlgDecline').addEventListener('click',function(){
     var id=editing&&editing.req; if(!id) return;
-    if(!confirm('Decline this request? It is removed from the calendar. Remember to let the partner know by email.')) return;
-    requests=requests.filter(function(r){ return r.id!==id; });
+    if(!confirm('Decline this request? It is removed from the calendar, and an email asking the partner for another time opens next.')) return;
+    var r=requests.filter(function(x){ return x.id===id; })[0], info=reqInfo[id]||{};
+    requests=requests.filter(function(x){ return x.id!==id; });
     $('dlg').close(); doneMsg='Request declined and removed.'; render(); save();
+    if(r) openDecline(info,r.d,r.s,r.e);
   });
   $('reqsBtn').addEventListener('click',function(){
     var r=requests.slice().sort(function(a,b){ return (a.d+fmt(a.s)).localeCompare(b.d+fmt(b.s)); })[0]; if(!r) return;
@@ -1884,10 +1887,28 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
       'Best regards,',me()||'','LG Electronics'].join('\n');
     // Always copied on confirmations (C.confirmCc), unless already among the partner's addresses.
     var always=(C.confirmCc||[]).filter(function(e){ return e && !seen[e.toLowerCase()]; });
-    cf={info:info,d:d,t0:t0,t1:t1,to:to,cc:always,subject:subject,body:body,loc:info.address||'',mid:info.mid||newId('m')};
-    $('cfWhen').textContent=co+' · '+when;
-    $('cfTo').textContent=to.length?to.map(function(a){ return a.name?a.name+' <'+a.email+'>':a.email; }).join(', '):'(no email address in this meeting)';
-    $('cfTo').textContent+=always.length?'  ·  Cc: '+always.join(', '):'';
+    cf={mode:'confirm',info:info,d:d,t0:t0,t1:t1,to:to,cc:always,subject:subject,body:body,loc:info.address||'',mid:info.mid||newId('m')};
+    showCf(co+' · '+when);
+  }
+  function partnerTo(info){
+    var to=[], seen={};
+    [{name:info.name,email:info.email}].concat(info.attendees||[]).forEach(function(a){ var e=(a.email||'').trim(); if(e && !seen[e.toLowerCase()]){ seen[e.toLowerCase()]=1; to.push({name:a.name||'',email:e}); } });
+    return {to:to, cc:(C.confirmCc||[]).filter(function(e){ return e && !seen[e.toLowerCase()]; })};
+  }
+  // Opens the dialog for cf (a confirmation, or a decline asking for another time).
+  function showCf(whenText){
+    var dec=cf.mode==='decline';
+    $('cfDlg').querySelector('h3').textContent=dec?'Ask for another time':'Send confirmation';
+    $('cfOwa').hidden=dec; $('cfIcs').hidden=dec; $('cfAltBox').hidden=!dec; $('cfHint').hidden=dec;
+    $('cfWhen').textContent=whenText;
+    $('cfTo').textContent=cf.to.length?cf.to.map(function(a){ return a.name?a.name+' <'+a.email+'>':a.email; }).join(', '):'(no email address in this meeting)';
+    $('cfTo').textContent+=cf.cc.length?'  ·  Cc: '+cf.cc.join(', '):'';
+    setCfLinks();
+    var m=$('cfMsg'); m.hidden=true;
+    $('cfDlg').showModal();
+  }
+  function setCfLinks(){
+    var subject=cf.subject, body=cf.body, to=cf.to, always=cf.cc, d=cf.d, t0=cf.t0, t1=cf.t1;
     var q=function(o){ return Object.keys(o).map(function(k){ return k+'='+encodeURIComponent(o[k]); }).join('&'); };
     // Outlook on the web takes the body as plain text: "<br>" shows literally and CR/LF turn into spaces, so a link
     // cannot carry line breaks. The formatted copy on the clipboard (copyFormatted) restores them by pasting.
@@ -1902,9 +1923,43 @@ dialog.wide{width:min(980px, calc(100vw - 32px))}
     $('cfMail').href='https://outlook.office.com/mail/deeplink/compose?'+q({to:to.slice(0,1).map(function(a){ return a.email; }).join(''),cc:ccList.join(';'),subject:subject,body:htmlBody});
     $('cfMailApp').href='mailto:'+(to.length?addr(to[0].email):'')+'?'+Object.keys(mq).map(function(k){ return k+'='+(k==='cc'?mq.cc.split(';').map(addr).join(';'):encodeURIComponent(mq[k])); }).join('&');
     $('cfText').textContent='Subject: '+subject+'\n\n'+body;
-    var m=$('cfMsg'); m.hidden=true;
-    $('cfDlg').showModal();
   }
+
+  // ---- Decline: email asking the partner for another time ----
+  function rangeText(d,s,e){ var p=parts(d); return p.dow+' '+p.mon+' '+p.day+' '+fmt(s)+'–'+fmt(e)+' PST'; }
+  // Up to n windows of the same length with no meeting on the calendar, from the requested day on, 09:00–18:00.
+  function freeTimes(d,len,n,skipS){
+    var out=[], days=C.days.slice(Math.max(0,C.days.indexOf(d)));
+    for(var i=0;i<days.length && out.length<n;i++){
+      var busy=meetingsOn(days[i]).list.filter(function(x){ return !x.req; });
+      for(var t=9*60;t+len<=18*60 && out.length<n;t+=60){
+        if(days[i]===d && t===skipS) continue;
+        if(!busy.some(function(x){ return x.s<t+len && x.e>t; })) out.push(rangeText(days[i],t,t+len));
+      }
+    }
+    return out;
+  }
+  function declineBody(info,d,s,e,alts){
+    var lines=alts.split('\n').map(function(l){ return l.trim(); }).filter(Boolean);
+    return ['Dear '+(info.name||'all')+',','',
+      'Thank you for your interest in meeting LG Electronics at CES 2027. Unfortunately, the time you requested ('+rangeText(d,s,e)+') does not work for our team.','',
+      lines.length?'Would one of these times work for you instead?':'Could you suggest another time?']
+      .concat(lines.map(function(l){ return '  • '+l; }))
+      .concat(['','You can reply to this email, or request another time on our calendar: '+PAGE_URL,'',
+      'Best regards,',me()||'','LG Electronics']).join('\n');
+  }
+  var PAGE_URL='https://chococula.github.io/CES2027/';
+  function openDecline(info,d,s,e){
+    var pt=partnerTo(info), co=info.company||'your company';
+    var alts=freeTimes(d,e-s,3,s).join('\n');
+    $('cfAlt').value=alts;
+    cf={mode:'decline',info:info,d:d,t0:s,t1:e,to:pt.to,cc:pt.cc,subject:'CES 2027 meeting with LG Electronics — another time?',body:declineBody(info,d,s,e,alts),loc:'',mid:''};
+    showCf(co+' · requested '+rangeText(d,s,e));
+  }
+  $('cfAlt').addEventListener('input',function(){
+    if(!cf||cf.mode!=='decline') return;
+    cf.body=declineBody(cf.info,cf.d,cf.t0,cf.t1,$('cfAlt').value); setCfLinks();
+  });
   function icsText(){
     function esc(v){ return String(v||'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n'); }
     function fold(l){ var out=[]; while(l.length>73){ out.push(l.slice(0,73)); l=' '+l.slice(73); } out.push(l); return out.join('\r\n'); }
